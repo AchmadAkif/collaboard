@@ -2,12 +2,15 @@ import { createServer as createHttpServer } from "node:http";
 import type { IncomingMessage, Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
+import { nanoid } from "nanoid";
 import type { Express } from "express";
 import { Hocuspocus } from "@hocuspocus/server";
 import { WebSocketServer } from "ws";
 import type { RawData } from "ws";
-import type { HealthResponse } from "@collaboard/shared";
+import type { HealthResponse, CreateBoardResponse } from "@collaboard/shared";
+import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
 import { createDb } from "./db.js";
+import type { Database as SqliteDatabase } from "better-sqlite3";
 
 export interface ServerOptions {
   port?: number;
@@ -24,6 +27,7 @@ export interface CollaboardServer {
   readonly address: AddressInfo;
   listen: () => Promise<AddressInfo>;
   destroy: () => Promise<void>;
+  db: SqliteDatabase;
 }
 
 function toFetchRequest(req: IncomingMessage): Request {
@@ -69,6 +73,26 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
     res.status(200).json(body);
   });
 
+  const insertBoard = db.prepare(
+    "INSERT INTO boards (id, title, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+  );
+
+  app.post("/api/boards", (_req, res) => {
+    const id = nanoid();
+    const title = DEFAULT_BOARD_TITLE;
+    const now = new Date().toISOString();
+
+    insertBoard.run(id, title, null, now, now);
+
+    const body: CreateBoardResponse = {
+      id,
+      title,
+      createdAt: now,
+      updatedAt: now,
+    };
+    res.status(201).json(body);
+  });
+
   const hocuspocus = new Hocuspocus({ quiet });
   const httpServer = createHttpServer(app);
   const wss = new WebSocketServer({ noServer: true });
@@ -100,6 +124,7 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
     httpServer,
     hocuspocus,
     wss,
+    db,
     get address() {
       const addr = httpServer.address();
       if (!addr || typeof addr === "string") {
