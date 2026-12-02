@@ -11,8 +11,11 @@
   },
   "dependencies": {
     "@collaboard/shared": "workspace:*",
+    "@excalidraw/excalidraw": "^0.18.1",
+    "@hocuspocus/provider": "^4.9.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.6",

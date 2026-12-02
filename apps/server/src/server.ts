@@ -1,35 +1,134 @@
-import { Server } from "@hocuspocus/server";
+import { createServer as createHttpServer } from "node:http";
+import type { IncomingMessage, Server as HttpServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import express from "express";
+import type { Express } from "express";
+import { Hocuspocus } from "@hocuspocus/server";
+import { WebSocketServer } from "ws";
+import type { RawData } from "ws";
 import type { HealthResponse } from "@collaboard/shared";
 
 export interface ServerOptions {
   port?: number;
   address?: string;
   quiet?: boolean;
-  stopOnSignals?: boolean;
 }
 
-export function createServer(options: ServerOptions = {}) {
-  const {
-    port = 1234,
-    address = "127.0.0.1",
-    quiet = false,
-    stopOnSignals = false,
-  } = options;
+export interface CollaboardServer {
+  app: Express;
+  httpServer: HttpServer;
+  hocuspocus: Hocuspocus;
+  wss: WebSocketServer;
+  readonly address: AddressInfo;
+  listen: () => Promise<AddressInfo>;
+  destroy: () => Promise<void>;
+}
 
-  return new Server({
-    port,
-    address,
-    quiet,
-    stopOnSignals,
-    async onRequest({ request, response }) {
-      const url = new URL(request.url ?? "/", "http://localhost");
+function toFetchRequest(req: IncomingMessage): Request {
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (typeof value === "string") {
+      headers.set(key, value);
+    } else if (Array.isArray(value)) {
+      for (const item of value) {
+        headers.append(key, item);
+      }
+    }
+  }
 
-      if (request.method === "GET" && url.pathname === "/health") {
-        const body: HealthResponse = { status: "ok" };
-        response.writeHead(200, { "Content-Type": "application/json" });
-        response.end(JSON.stringify(body));
-        throw null;
+  return new Request(
+    `http://${req.headers.host ?? "localhost"}${req.url ?? "/ws"}`,
+    {
+      method: req.method ?? "GET",
+      headers,
+    }
+  );
+}
+
+function toUint8Array(data: RawData): Uint8Array {
+  if (data instanceof Uint8Array) {
+    return data;
+  }
+  if (Array.isArray(data)) {
+    return Buffer.concat(data);
+  }
+  return new Uint8Array(data);
+}
+
+export function createServer(options: ServerOptions = {}): CollaboardServer {
+  const { port = 1234, address = "127.0.0.1", quiet = false } = options;
+
+  const app = express();
+  app.use(express.json());
+
+  app.get("/health", (_req, res) => {
+    const body: HealthResponse = { status: "ok" };
+    res.status(200).json(body);
+  });
+
+  const hocuspocus = new Hocuspocus({ quiet });
+  const httpServer = createHttpServer(app);
+  const wss = new WebSocketServer({ noServer: true });
+
+  httpServer.on("upgrade", (req, socket, head) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (url.pathname !== "/ws" && !url.pathname.startsWith("/ws/")) {
+      socket.destroy();
+      return;
+    }
+
+    wss.handleUpgrade(req, socket, head, ws => {
+      const connection = hocuspocus.handleConnection(ws, toFetchRequest(req));
+
+      ws.on("message", (data: RawData) => {
+        connection.handleMessage(toUint8Array(data));
+      });
+      ws.on("pong", () => {
+        connection.touch();
+      });
+      ws.on("close", (code, reason) => {
+        connection.handleClose({ code, reason: reason.toString() });
+      });
+    });
+  });
+
+  return {
+    app,
+    httpServer,
+    hocuspocus,
+    wss,
+    get address() {
+      const addr = httpServer.address();
+      if (!addr || typeof addr === "string") {
+        throw new Error("Server is not listening on a TCP port");
+      }
+      return addr;
+    },
+    listen() {
+      return new Promise<AddressInfo>((resolve, reject) => {
+        httpServer.once("error", reject);
+        httpServer.listen(port, address, () => {
+          httpServer.off("error", reject);
+          const addr = httpServer.address();
+          if (!addr || typeof addr === "string") {
+            reject(new Error("Server failed to bind to a TCP port"));
+            return;
+          }
+          resolve(addr);
+        });
+      });
+    },
+    async destroy() {
+      hocuspocus.closeConnections();
+      await hocuspocus.hooks("onDestroy", { instance: hocuspocus });
+      await new Promise<void>(resolve => {
+        wss.close(() => resolve());
+      });
+      if (httpServer.listening) {
+        await new Promise<void>((resolve, reject) => {
+          httpServer.close(err => (err ? reject(err) : resolve()));
+        });
       }
     },
-  });
+  };
 }

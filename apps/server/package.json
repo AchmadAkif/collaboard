@@ -12,11 +12,18 @@
   },
   "dependencies": {
     "@collaboard/shared": "workspace:*",
-    "@hocuspocus/server": "^3.4.3",
+    "@hocuspocus/server": "^4.9.0",
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "nanoid": "^6.0.2",
+    "ws": "^8.23.1",
     "y-protocols": "^1.0.6",
     "yjs": "^13.6.27"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/express": "^5.0.6",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.19.4",
     "vitest": "^3.1.3"
   }
