@@ -7,11 +7,13 @@ import { Hocuspocus } from "@hocuspocus/server";
 import { WebSocketServer } from "ws";
 import type { RawData } from "ws";
 import type { HealthResponse } from "@collaboard/shared";
+import { createDb } from "./db.js";
 
 export interface ServerOptions {
   port?: number;
   address?: string;
   quiet?: boolean;
+  dbPath?: string;
 }
 
 export interface CollaboardServer {
@@ -56,10 +58,11 @@ function toUint8Array(data: RawData): Uint8Array {
 }
 
 export function createServer(options: ServerOptions = {}): CollaboardServer {
-  const { port = 1234, address = "127.0.0.1", quiet = false } = options;
+  const { port = 1234, address = "127.0.0.1", quiet = false, dbPath } = options;
 
   const app = express();
   app.use(express.json());
+  const db = createDb(dbPath);
 
   app.get("/health", (_req, res) => {
     const body: HealthResponse = { status: "ok" };
@@ -129,6 +132,7 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
           httpServer.close(err => (err ? reject(err) : resolve()));
         });
       }
+      db.close();
     },
   };
 }
