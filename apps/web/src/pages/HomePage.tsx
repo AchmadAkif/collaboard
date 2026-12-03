@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import { Loader2, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { BOARD_ROUTE_PREFIX } from "@collaboard/shared";
+import { Button } from "@/components/ui/button";
 import { createBoard } from "../api/boards";
 
 export function HomePage() {
@@ -14,8 +17,11 @@ export function HomePage() {
     try {
       const board = await createBoard();
       navigate(`${BOARD_ROUTE_PREFIX}/${board.id}`);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Something went wrong");
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Something went wrong";
+      setError(message);
+      toast.error(message);
     } finally {
       setIsCreating(false);
     }
@@ -28,15 +34,16 @@ export function HomePage() {
         <p className="mt-3 text-base text-slate-600">
           Real-time collaborative whiteboard via shareable links.
         </p>
-        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
-        <button
+        <Button
           type="button"
+          size="lg"
           onClick={handleNewBoard}
           disabled={isCreating}
-          className="mt-6 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="mt-6"
         >
+          {isCreating ? <Loader2 className="animate-spin" /> : <Plus />}
           {isCreating ? "Creating..." : "New Board"}
-        </button>
+        </Button>
       </div>
     </main>
   );

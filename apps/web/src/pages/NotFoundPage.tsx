@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { Button } from "@/components/ui/button";
 
 export function NotFoundPage() {
   return (
@@ -7,12 +8,9 @@ export function NotFoundPage() {
       <p className="mt-2 text-sm text-slate-600">
         The board or page you&apos;re looking for doesn&apos;t exist.
       </p>
-      <Link
-        to="/"
-        className="mt-6 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-      >
-        Back to Home
-      </Link>
+      <Button asChild className="mt-6">
+        <Link to="/">Back to Home</Link>
+      </Button>
     </main>
   );
 }
