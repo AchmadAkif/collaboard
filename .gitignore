@@ -14,3 +14,4 @@ blob-report/
 playwright/.cache/
 .DS_Store
 lessons/
+.agents/
