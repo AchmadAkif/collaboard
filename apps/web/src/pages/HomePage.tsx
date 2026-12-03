@@ -9,18 +9,15 @@ import { createBoard } from "../api/boards";
 export function HomePage() {
   const navigate = useNavigate();
   const [isCreating, setIsCreating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function handleNewBoard() {
     setIsCreating(true);
-    setError(null);
     try {
       const board = await createBoard();
       navigate(`${BOARD_ROUTE_PREFIX}/${board.id}`);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Something went wrong";
-      setError(message);
       toast.error(message);
     } finally {
       setIsCreating(false);
