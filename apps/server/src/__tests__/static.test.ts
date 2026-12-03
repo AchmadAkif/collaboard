@@ -6,7 +6,7 @@ import { createServer } from "../server.js";
 
 describe("Production SPA serving", () => {
   const servers: Array<ReturnType<typeof createServer>> = [];
-  const webDistDir = resolve(import.meta.dirname, "../../web/dist");
+  const webDistDir = resolve(import.meta.dirname, "../../../web/dist");
 
   afterEach(async () => {
     while (servers.length > 0) {

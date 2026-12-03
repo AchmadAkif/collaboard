@@ -1,12 +1,30 @@
+import { Suspense, lazy } from "react";
 import { useParams } from "react-router";
 
+const BoardCanvas = lazy(() =>
+  import("@/components/BoardCanvas").then(module => ({
+    default: module.BoardCanvas,
+  }))
+);
+
+function BoardLoadingFallback() {
+  return (
+    <main
+      role="status"
+      aria-live="polite"
+      className="flex h-dvh w-screen items-center justify-center bg-background text-sm text-muted-foreground"
+    >
+      Loading board...
+    </main>
+  );
+}
+
 export function BoardPage() {
-  const { boardId } = useParams<{ boardId: string }>();
+  const { boardId = "" } = useParams<{ boardId: string }>();
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-6 text-slate-900">
-      <h1 className="text-2xl font-semibold">Board</h1>
-      <p className="mt-2 font-mono text-sm text-slate-600">{boardId}</p>
-    </main>
+    <Suspense fallback={<BoardLoadingFallback />}>
+      <BoardCanvas boardId={boardId} />
+    </Suspense>
   );
 }
