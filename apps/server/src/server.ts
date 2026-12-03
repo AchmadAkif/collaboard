@@ -11,12 +11,14 @@ import type { HealthResponse, CreateBoardResponse } from "@collaboard/shared";
 import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
 import { createDb } from "./db.js";
 import type { Database as SqliteDatabase } from "better-sqlite3";
+import { resolve } from "node:path";
 
 export interface ServerOptions {
   port?: number;
   address?: string;
   quiet?: boolean;
   dbPath?: string;
+  staticDir?: string;
 }
 
 export interface CollaboardServer {
@@ -62,7 +64,13 @@ function toUint8Array(data: RawData): Uint8Array {
 }
 
 export function createServer(options: ServerOptions = {}): CollaboardServer {
-  const { port = 1234, address = "127.0.0.1", quiet = false, dbPath } = options;
+  const {
+    port = 1234,
+    address = "127.0.0.1",
+    quiet = false,
+    dbPath,
+    staticDir,
+  } = options;
 
   const app = express();
   app.use(express.json());
@@ -92,6 +100,28 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
     };
     res.status(201).json(body);
   });
+
+  if (staticDir) {
+    const resolvedStaticDir = resolve(staticDir);
+    const indexHtmlPath = resolve(resolvedStaticDir, "index.html");
+
+    app.use(express.static(resolvedStaticDir));
+
+    app.use((req, res, next) => {
+      if (
+        req.method !== "GET" ||
+        req.path === "/api" ||
+        req.path.startsWith("/api/") ||
+        req.path === "/ws" ||
+        req.path.startsWith("/ws/")
+      ) {
+        next();
+        return;
+      }
+
+      res.sendFile(indexHtmlPath);
+    });
+  }
 
   const hocuspocus = new Hocuspocus({ quiet });
   const httpServer = createHttpServer(app);
