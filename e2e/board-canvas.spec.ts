@@ -52,3 +52,28 @@ test("renders full-viewport Excalidraw canvas at /b/<id> without errors", async 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
 });
+
+test("copies the current board URL to clipboard and shows temporary feedback", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+
+  await page.goto("/b/test-board");
+
+  const copyButton = page.getByRole("button", { name: /Copy Link/i });
+  await expect(copyButton).toBeVisible({ timeout: 15_000 });
+
+  await copyButton.click();
+
+  await expect(
+    page.getByRole("button", { name: /Link Copied!/i })
+  ).toBeVisible();
+
+  const clipboardText = await page.evaluate(() =>
+    navigator.clipboard.readText()
+  );
+  expect(clipboardText).toBe(page.url());
+
+  await expect(copyButton).toBeVisible({ timeout: 5_000 });
+});
