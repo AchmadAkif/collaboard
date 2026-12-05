@@ -1,6 +1,5 @@
 import { Suspense, lazy } from "react";
 import { useParams } from "react-router";
-import CanvasHeader from "@/components/CanvasHeader";
 
 const BoardCanvas = lazy(() =>
   import("@/components/BoardCanvas").then(module => ({
