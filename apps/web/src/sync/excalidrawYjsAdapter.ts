@@ -76,7 +76,12 @@ export function createExcalidrawYjsAdapter<T extends SyncableElement>(
   const localOrigin = Symbol("excalidraw-local");
 
   const getElements = (): T[] => {
-    return sortElements(Array.from(yElements.values()));
+    // Clone on read so Excalidraw's in-place mutations never alter the snapshot
+    // stored inside Y.Map (otherwise shouldWriteElement sees matching versions
+    // and drops subsequent edits on remote elements).
+    return sortElements(
+      Array.from(yElements.values(), el => structuredClone(el))
+    );
   };
 
   const pushLocalElements = (elements: readonly T[]): void => {
@@ -95,7 +100,11 @@ export function createExcalidrawYjsAdapter<T extends SyncableElement>(
 
     doc.transact(() => {
       for (const element of changed) {
-        yElements.set(element.id, element);
+        // Clone on write so Y.Map keeps an immutable snapshot; Excalidraw
+        // mutates element objects in-place during drags/resizes, which would
+        // otherwise overwrite existing.version and cause shouldWriteElement to
+        // skip follow-up frames (leaving remote Participants with a 0x0 dot).
+        yElements.set(element.id, structuredClone(element));
       }
     }, localOrigin);
   };
