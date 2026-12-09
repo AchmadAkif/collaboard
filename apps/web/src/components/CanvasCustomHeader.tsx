@@ -79,7 +79,7 @@ export default function CanvasCustomHeader({
         ) : (
           <>
             <Link />
-            Copy Link
+            Share
           </>
         )}
       </Button>
