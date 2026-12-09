@@ -6,9 +6,20 @@ import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
 
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawYjsAdapter } from "@/sync/excalidrawYjsAdapter";
+import type { WebSocketStatus } from "@hocuspocus/provider";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 export type ConnectionState = "connecting" | "connected" | "reconnecting";
+
+export function deriveConnectionState(
+  status: WebSocketStatus,
+  hasConnectedOnce: boolean
+): ConnectionState {
+  if (status === "connected") {
+    return "connected";
+  }
+  return hasConnectedOnce ? "reconnecting" : "connecting";
+}
 
 export function useBoardSync({ boardId }: { boardId: string }) {
   const [boardTitle, setBoardTitle] = useState<string>(DEFAULT_BOARD_TITLE);
@@ -54,10 +65,8 @@ export function useBoardSync({ boardId }: { boardId: string }) {
       onStatus: ({ status }) => {
         if (status === "connected") {
           hasConnectedOnce = true;
-          setConnectionState("connected");
-        } else {
-          setConnectionState(hasConnectedOnce ? "reconnecting" : "connecting");
         }
+        setConnectionState(deriveConnectionState(status, hasConnectedOnce));
       },
       onSynced: () => {
         setIsSynced(true);
@@ -67,7 +76,21 @@ export function useBoardSync({ boardId }: { boardId: string }) {
       },
     });
 
+    const handleOffline = () => {
+      if (hasConnectedOnce) {
+        setConnectionState("reconnecting");
+      }
+      provider.disconnect();
+    };
+    const handleOnline = () => {
+      provider.connect();
+    };
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+
     return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
       yMeta.unobserve(syncTitleFromMeta);
       yMetaRef.current = null;
       adapterRef.current = null;

@@ -191,4 +191,34 @@ describe("createExcalidrawYjsAdapter", () => {
 
     adapterA.destroy();
   });
+
+  it("propagates follow-up frames when Excalidraw mutates an element object in-place", () => {
+    const docA = new Y.Doc();
+    const docB = new Y.Doc();
+    linkDocs(docA, docB);
+
+    const adapterA = createExcalidrawYjsAdapter({ doc: docA, onRemoteChange: vi.fn() });
+    const adapterB = createExcalidrawYjsAdapter({ doc: docB, onRemoteChange: vi.fn() });
+
+    // Initial pointerdown creates a 0x0 Shape
+    const shape = makeElement({ id: "rect-1", version: 1, versionNonce: 10, width: 0, height: 0 });
+    adapterA.pushLocalElements([shape]);
+    expect(adapterB.getElements()[0]).toMatchObject({ width: 0, height: 0 });
+
+    // Excalidraw mutates the exact same object reference in-place during drag
+    shape.width = 200;
+    shape.height = 120;
+    shape.version = 2;
+    shape.versionNonce = 20;
+    adapterA.pushLocalElements([shape]);
+
+    expect(adapterB.getElements()[0]).toMatchObject({
+      width: 200,
+      height: 120,
+      version: 2,
+    });
+
+    adapterA.destroy();
+    adapterB.destroy();
+  });
 });
