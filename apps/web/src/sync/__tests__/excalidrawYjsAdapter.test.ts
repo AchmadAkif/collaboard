@@ -5,7 +5,7 @@ import {
   shouldWriteElement,
   sortElements,
   type SyncableElement,
-} from "./excalidrawYjsAdapter.js";
+} from "../excalidrawYjsAdapter.js";
 
 function makeElement(
   overrides: Partial<SyncableElement> & Pick<SyncableElement, "id">
@@ -35,28 +35,47 @@ function linkDocs(docA: Y.Doc, docB: Y.Doc): void {
 
 describe("shouldWriteElement", () => {
   it("resolves new, newer, stale, unchanged, and tied versionNonce cases", () => {
-    const existing = makeElement({ id: "rect-1", version: 2, versionNonce: 500 });
+    const existing = makeElement({
+      id: "rect-1",
+      version: 2,
+      versionNonce: 500,
+    });
 
     // Brand-new element
     expect(shouldWriteElement(undefined, existing)).toBe(true);
     // Newer version wins
     expect(
-      shouldWriteElement(existing, makeElement({ id: "rect-1", version: 3, versionNonce: 999 }))
+      shouldWriteElement(
+        existing,
+        makeElement({ id: "rect-1", version: 3, versionNonce: 999 })
+      )
     ).toBe(true);
     // Older (stale) version is ignored
     expect(
-      shouldWriteElement(existing, makeElement({ id: "rect-1", version: 1, versionNonce: 1 }))
+      shouldWriteElement(
+        existing,
+        makeElement({ id: "rect-1", version: 1, versionNonce: 1 })
+      )
     ).toBe(false);
     // Exact same version and versionNonce -> untouched, skip
     expect(
-      shouldWriteElement(existing, makeElement({ id: "rect-1", version: 2, versionNonce: 500 }))
+      shouldWriteElement(
+        existing,
+        makeElement({ id: "rect-1", version: 2, versionNonce: 500 })
+      )
     ).toBe(false);
     // Same version, different versionNonce -> lower versionNonce wins
     expect(
-      shouldWriteElement(existing, makeElement({ id: "rect-1", version: 2, versionNonce: 499 }))
+      shouldWriteElement(
+        existing,
+        makeElement({ id: "rect-1", version: 2, versionNonce: 499 })
+      )
     ).toBe(true);
     expect(
-      shouldWriteElement(existing, makeElement({ id: "rect-1", version: 2, versionNonce: 501 }))
+      shouldWriteElement(
+        existing,
+        makeElement({ id: "rect-1", version: 2, versionNonce: 501 })
+      )
     ).toBe(false);
   });
 });
@@ -92,17 +111,33 @@ describe("createExcalidrawYjsAdapter", () => {
     linkDocs(docA, docB);
 
     const onRemoteB = vi.fn();
-    const adapterA = createExcalidrawYjsAdapter({ doc: docA, onRemoteChange: vi.fn() });
-    const adapterB = createExcalidrawYjsAdapter({ doc: docB, onRemoteChange: onRemoteB });
+    const adapterA = createExcalidrawYjsAdapter({
+      doc: docA,
+      onRemoteChange: vi.fn(),
+    });
+    const adapterB = createExcalidrawYjsAdapter({
+      doc: docB,
+      onRemoteChange: onRemoteB,
+    });
 
     // 1. Create on A -> converges on B
-    const created = makeElement({ id: "shape-1", version: 1, versionNonce: 10, x: 0 });
+    const created = makeElement({
+      id: "shape-1",
+      version: 1,
+      versionNonce: 10,
+      x: 0,
+    });
     adapterA.pushLocalElements([created]);
     expect(onRemoteB).toHaveBeenLastCalledWith([created]);
     expect(adapterB.getElements()).toEqual([created]);
 
     // 2. Update on A -> converges on B
-    const updated = makeElement({ id: "shape-1", version: 2, versionNonce: 20, x: 150 });
+    const updated = makeElement({
+      id: "shape-1",
+      version: 2,
+      versionNonce: 20,
+      x: 150,
+    });
     adapterA.pushLocalElements([updated]);
     expect(onRemoteB).toHaveBeenLastCalledWith([updated]);
     expect(adapterB.getElements()).toEqual([updated]);
@@ -128,7 +163,10 @@ describe("createExcalidrawYjsAdapter", () => {
     const onUpdate = vi.fn();
     doc.on("update", onUpdate);
 
-    const adapter = createExcalidrawYjsAdapter({ doc, onRemoteChange: vi.fn() });
+    const adapter = createExcalidrawYjsAdapter({
+      doc,
+      onRemoteChange: vi.fn(),
+    });
 
     const el1 = makeElement({ id: "a", index: "a0" });
     const el2 = makeElement({ id: "b", index: "a1" });
@@ -150,19 +188,27 @@ describe("createExcalidrawYjsAdapter", () => {
     const docB = new Y.Doc();
     linkDocs(docA, docB);
 
-    const adapterA = createExcalidrawYjsAdapter({ doc: docA, onRemoteChange: vi.fn() });
-    const adapterB = createExcalidrawYjsAdapter({ doc: docB, onRemoteChange: vi.fn() });
+    const adapterA = createExcalidrawYjsAdapter({
+      doc: docA,
+      onRemoteChange: vi.fn(),
+    });
+    const adapterB = createExcalidrawYjsAdapter({
+      doc: docB,
+      onRemoteChange: vi.fn(),
+    });
 
     // Peer A and Peer B create different elements with out-of-order indices
     adapterA.pushLocalElements([
       makeElement({ id: "el-3", index: "a2" }),
       makeElement({ id: "el-1", index: "a0" }),
     ]);
-    adapterB.pushLocalElements([
-      makeElement({ id: "el-2", index: "a1" }),
-    ]);
+    adapterB.pushLocalElements([makeElement({ id: "el-2", index: "a1" })]);
 
-    expect(adapterA.getElements().map(el => el.id)).toEqual(["el-1", "el-2", "el-3"]);
+    expect(adapterA.getElements().map(el => el.id)).toEqual([
+      "el-1",
+      "el-2",
+      "el-3",
+    ]);
     expect(adapterB.getElements()).toEqual(adapterA.getElements());
 
     adapterA.destroy();
@@ -176,8 +222,14 @@ describe("createExcalidrawYjsAdapter", () => {
 
     const onRemoteA = vi.fn();
     const onRemoteB = vi.fn();
-    const adapterA = createExcalidrawYjsAdapter({ doc: docA, onRemoteChange: onRemoteA });
-    const adapterB = createExcalidrawYjsAdapter({ doc: docB, onRemoteChange: onRemoteB });
+    const adapterA = createExcalidrawYjsAdapter({
+      doc: docA,
+      onRemoteChange: onRemoteA,
+    });
+    const adapterB = createExcalidrawYjsAdapter({
+      doc: docB,
+      onRemoteChange: onRemoteB,
+    });
 
     // Local write on A must NOT call A's own onRemoteChange
     adapterA.pushLocalElements([makeElement({ id: "shape-1", version: 1 })]);
@@ -186,7 +238,9 @@ describe("createExcalidrawYjsAdapter", () => {
 
     // After B destroys its adapter, further pushes from A do not notify B
     adapterB.destroy();
-    adapterA.pushLocalElements([makeElement({ id: "shape-2", version: 1, index: "a1" })]);
+    adapterA.pushLocalElements([
+      makeElement({ id: "shape-2", version: 1, index: "a1" }),
+    ]);
     expect(onRemoteB).toHaveBeenCalledTimes(1);
 
     adapterA.destroy();
@@ -197,11 +251,23 @@ describe("createExcalidrawYjsAdapter", () => {
     const docB = new Y.Doc();
     linkDocs(docA, docB);
 
-    const adapterA = createExcalidrawYjsAdapter({ doc: docA, onRemoteChange: vi.fn() });
-    const adapterB = createExcalidrawYjsAdapter({ doc: docB, onRemoteChange: vi.fn() });
+    const adapterA = createExcalidrawYjsAdapter({
+      doc: docA,
+      onRemoteChange: vi.fn(),
+    });
+    const adapterB = createExcalidrawYjsAdapter({
+      doc: docB,
+      onRemoteChange: vi.fn(),
+    });
 
     // Initial pointerdown creates a 0x0 Shape
-    const shape = makeElement({ id: "rect-1", version: 1, versionNonce: 10, width: 0, height: 0 });
+    const shape = makeElement({
+      id: "rect-1",
+      version: 1,
+      versionNonce: 10,
+      width: 0,
+      height: 0,
+    });
     adapterA.pushLocalElements([shape]);
     expect(adapterB.getElements()[0]).toMatchObject({ width: 0, height: 0 });
 

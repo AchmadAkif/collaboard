@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { WebSocketStatus } from "@hocuspocus/provider";
 import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
-import { createExcalidrawYjsAdapter } from "./excalidrawYjsAdapter.js";
-import { deriveConnectionState } from "./useBoardSync.js";
+import { createExcalidrawYjsAdapter } from "../excalidrawYjsAdapter.js";
+import { deriveConnectionState } from "../useBoardSync.js";
 
 function linkDocs(docA: Y.Doc, docB: Y.Doc): () => void {
   const REMOTE = Symbol("remote-sync");
