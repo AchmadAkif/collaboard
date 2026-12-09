@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Users } from "lucide-react";
 import { Button, Input } from "./ui";
 import type { ActiveParticipant } from "@/sync/participantAwareness";
@@ -27,10 +27,28 @@ export function ParticipantsIndicator({
   const [isOpen, setIsOpen] = useState(false);
   const [draftName, setDraftName] = useState(selfIdentity.name);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const skipNextCommitRef = useRef(false);
 
   useEffect(() => {
     setDraftName(selfIdentity.name);
   }, [selfIdentity.name]);
+
+  const commitName = useCallback(() => {
+    if (skipNextCommitRef.current) {
+      skipNextCommitRef.current = false;
+      return;
+    }
+    const trimmed = draftName.trim();
+    if (trimmed.length === 0) {
+      setDraftName(selfIdentity.name);
+      return;
+    }
+    if (trimmed !== selfIdentity.name) {
+      onParticipantNameChange(trimmed);
+    } else {
+      setDraftName(trimmed);
+    }
+  }, [draftName, selfIdentity.name, onParticipantNameChange]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -40,6 +58,7 @@ export function ParticipantsIndicator({
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
       ) {
+        commitName();
         setIsOpen(false);
       }
     };
@@ -56,20 +75,7 @@ export function ParticipantsIndicator({
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen]);
-
-  const commitName = () => {
-    const trimmed = draftName.trim();
-    if (trimmed.length === 0) {
-      setDraftName(selfIdentity.name);
-      return;
-    }
-    if (trimmed !== selfIdentity.name) {
-      onParticipantNameChange(trimmed);
-    } else {
-      setDraftName(trimmed);
-    }
-  };
+  }, [isOpen, commitName]);
 
   const visibleAvatars = participants.slice(0, MAX_VISIBLE_AVATARS);
   const overflowCount = Math.max(0, participants.length - MAX_VISIBLE_AVATARS);
@@ -89,7 +95,7 @@ export function ParticipantsIndicator({
         <div className="flex -space-x-1.5" aria-hidden="true">
           {visibleAvatars.map(participant => (
             <span
-              key={participant.clientId}
+              key={participant.id}
               className="flex h-5 w-5 items-center justify-center rounded-full border border-background text-[10px] font-semibold text-white"
               style={{ backgroundColor: participant.color }}
               title={participant.name}
@@ -122,7 +128,7 @@ export function ParticipantsIndicator({
           <ul aria-label="Active participants list" className="space-y-1.5">
             {participants.map(participant => (
               <li
-                key={participant.clientId}
+                key={participant.id}
                 className="flex items-center gap-2 text-sm"
               >
                 <span
@@ -147,6 +153,7 @@ export function ParticipantsIndicator({
                           e.currentTarget.blur();
                         } else if (e.key === "Escape") {
                           e.stopPropagation();
+                          skipNextCommitRef.current = true;
                           setDraftName(selfIdentity.name);
                           e.currentTarget.blur();
                         }

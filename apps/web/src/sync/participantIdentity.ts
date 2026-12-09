@@ -80,20 +80,26 @@ function createRandomParticipantIdentity(
   };
 }
 
+export function isParticipantIdentity(
+  value: unknown
+): value is ParticipantIdentity {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "name" in value &&
+    "color" in value &&
+    typeof value.name === "string" &&
+    typeof value.color === "string" &&
+    value.name.trim().length > 0 &&
+    value.color.trim().length > 0
+  );
+}
+
 function parseStoredIdentity(raw: string | null): ParticipantIdentity | null {
   if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "name" in parsed &&
-      "color" in parsed &&
-      typeof parsed.name === "string" &&
-      typeof parsed.color === "string" &&
-      parsed.name.trim().length > 0 &&
-      parsed.color.trim().length > 0
-    ) {
+    if (isParticipantIdentity(parsed)) {
       return { name: parsed.name.trim(), color: parsed.color };
     }
     return null;

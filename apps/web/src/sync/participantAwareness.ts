@@ -1,8 +1,11 @@
 import { removeAwarenessStates, type Awareness } from "y-protocols/awareness";
-import type { ParticipantIdentity } from "./participantIdentity.js";
+import {
+  isParticipantIdentity,
+  type ParticipantIdentity,
+} from "./participantIdentity.js";
 
 export interface ActiveParticipant {
-  clientId: number;
+  id: number;
   name: string;
   color: string;
   isSelf: boolean;
@@ -20,19 +23,6 @@ export interface ParticipantAwarenessAdapter {
   destroy: () => void;
 }
 
-function isParticipantState(value: unknown): value is ParticipantIdentity {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "name" in value &&
-    "color" in value &&
-    typeof value.name === "string" &&
-    typeof value.color === "string" &&
-    value.name.trim().length > 0 &&
-    value.color.trim().length > 0
-  );
-}
-
 function collectParticipants(awareness: Awareness): ActiveParticipant[] {
   const selfId = awareness.clientID;
   const participants: ActiveParticipant[] = [];
@@ -42,10 +32,10 @@ function collectParticipants(awareness: Awareness): ActiveParticipant[] {
       typeof state === "object" && state !== null
         ? (state as Record<string, unknown>).participant
         : null;
-    if (!isParticipantState(raw)) return;
+    if (!isParticipantIdentity(raw)) return;
 
     participants.push({
-      clientId,
+      id: clientId,
       name: raw.name,
       color: raw.color,
       isSelf: clientId === selfId,
@@ -54,7 +44,7 @@ function collectParticipants(awareness: Awareness): ActiveParticipant[] {
 
   participants.sort((a, b) => {
     if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1;
-    return a.clientId - b.clientId;
+    return a.id - b.id;
   });
 
   return participants;

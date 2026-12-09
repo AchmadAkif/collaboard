@@ -10,43 +10,25 @@ import { createParticipantAwareness } from "../participantAwareness.js";
 function linkAwareness(awarenessA: Awareness, awarenessB: Awareness): () => void {
   const REMOTE = "remote-awareness";
 
-  const forwardA = (
-    {
-      added,
-      updated,
-      removed,
-    }: { added: number[]; updated: number[]; removed: number[] },
-    origin: unknown
-  ) => {
-    if (origin === REMOTE) return;
-    const changed = [...added, ...updated, ...removed];
-    if (changed.length > 0) {
-      applyAwarenessUpdate(
-        awarenessB,
-        encodeAwarenessUpdate(awarenessA, changed),
-        REMOTE
-      );
-    }
-  };
+  const createForwarder =
+    (from: Awareness, to: Awareness) =>
+    (
+      {
+        added,
+        updated,
+        removed,
+      }: { added: number[]; updated: number[]; removed: number[] },
+      origin: unknown
+    ) => {
+      if (origin === REMOTE) return;
+      const changed = [...added, ...updated, ...removed];
+      if (changed.length > 0) {
+        applyAwarenessUpdate(to, encodeAwarenessUpdate(from, changed), REMOTE);
+      }
+    };
 
-  const forwardB = (
-    {
-      added,
-      updated,
-      removed,
-    }: { added: number[]; updated: number[]; removed: number[] },
-    origin: unknown
-  ) => {
-    if (origin === REMOTE) return;
-    const changed = [...added, ...updated, ...removed];
-    if (changed.length > 0) {
-      applyAwarenessUpdate(
-        awarenessA,
-        encodeAwarenessUpdate(awarenessB, changed),
-        REMOTE
-      );
-    }
-  };
+  const forwardA = createForwarder(awarenessA, awarenessB);
+  const forwardB = createForwarder(awarenessB, awarenessA);
 
   awarenessA.on("update", forwardA);
   awarenessB.on("update", forwardB);
@@ -81,13 +63,13 @@ describe("participantAwareness", () => {
 
     expect(adapterA.getParticipants()).toEqual([
       {
-        clientId: docA.clientID,
+        id: docA.clientID,
         name: "Agile Alpaca",
         color: "#2563EB",
         isSelf: true,
       },
       {
-        clientId: docB.clientID,
+        id: docB.clientID,
         name: "Bold Bear",
         color: "#E11D48",
         isSelf: false,
@@ -96,13 +78,13 @@ describe("participantAwareness", () => {
 
     expect(adapterB.getParticipants()).toEqual([
       {
-        clientId: docB.clientID,
+        id: docB.clientID,
         name: "Bold Bear",
         color: "#E11D48",
         isSelf: true,
       },
       {
-        clientId: docA.clientID,
+        id: docA.clientID,
         name: "Agile Alpaca",
         color: "#2563EB",
         isSelf: false,
@@ -140,13 +122,13 @@ describe("participantAwareness", () => {
 
     expect(adapterB.getParticipants()).toEqual([
       {
-        clientId: docB.clientID,
+        id: docB.clientID,
         name: "Bold Bear",
         color: "#E11D48",
         isSelf: true,
       },
       {
-        clientId: docA.clientID,
+        id: docA.clientID,
         name: "Linus Torvalds",
         color: "#2563EB",
         isSelf: false,
@@ -157,7 +139,7 @@ describe("participantAwareness", () => {
     // Blank rename is ignored
     adapterA.setDisplayName("   ");
     expect(
-      adapterB.getParticipants().find(p => p.clientId === docA.clientID)?.name
+      adapterB.getParticipants().find(p => p.id === docA.clientID)?.name
     ).toBe("Linus Torvalds");
 
     adapterA.destroy();
@@ -190,7 +172,7 @@ describe("participantAwareness", () => {
 
     expect(adapterB.getParticipants()).toEqual([
       {
-        clientId: docB.clientID,
+        id: docB.clientID,
         name: "Bold Bear",
         color: "#E11D48",
         isSelf: true,

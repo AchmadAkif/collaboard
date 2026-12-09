@@ -119,20 +119,33 @@ export function useBoardSync({ boardId }: { boardId: string }) {
     const handleOnline = () => {
       provider.connect();
     };
-    const handlePageHide = () => {
+    const handlePageHide = (event: PageTransitionEvent) => {
+      if (!event.persisted) {
+        participantAwareness?.destroy();
+      }
+      provider.disconnect();
+    };
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        provider.connect();
+      }
+    };
+    const handleBeforeUnload = () => {
       participantAwareness?.destroy();
       provider.disconnect();
     };
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
     window.addEventListener("pagehide", handlePageHide);
-    window.addEventListener("beforeunload", handlePageHide);
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("beforeunload", handleBeforeUnload);
 
     return () => {
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("pagehide", handlePageHide);
-      window.removeEventListener("beforeunload", handlePageHide);
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
       yMeta.unobserve(syncTitleFromMeta);
       yMetaRef.current = null;
       adapterRef.current = null;
