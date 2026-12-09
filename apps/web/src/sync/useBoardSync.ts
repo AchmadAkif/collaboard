@@ -6,16 +6,16 @@ import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
 
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawYjsAdapter } from "@/sync/excalidrawYjsAdapter";
-import type { WebSocketStatus } from "@hocuspocus/provider";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+export type ConnectionState = "connecting" | "connected" | "reconnecting";
 
 export function useBoardSync({ boardId }: { boardId: string }) {
   const [boardTitle, setBoardTitle] = useState<string>(DEFAULT_BOARD_TITLE);
 
-  const [_connectionStatus, setConnectionStatus] = useState<WebSocketStatus>(
-    "disconnected" as WebSocketStatus
-  );
-  const [_isSynced, setIsSynced] = useState(false);
+  const [connectionState, setConnectionState] =
+    useState<ConnectionState>("connecting");
+  const [, setIsSynced] = useState(false);
 
   const yMetaRef = useRef<Y.Map<string> | null>(null);
   const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null);
@@ -23,6 +23,10 @@ export function useBoardSync({ boardId }: { boardId: string }) {
     useRef<ExcalidrawYjsAdapter<OrderedExcalidrawElement> | null>(null);
 
   useEffect(() => {
+    setConnectionState("connecting");
+
+    let hasConnectedOnce = false;
+
     const doc = new Y.Doc();
     const wsUrl = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`;
 
@@ -47,7 +51,14 @@ export function useBoardSync({ boardId }: { boardId: string }) {
       url: wsUrl,
       name: boardId,
       document: doc,
-      onStatus: ({ status }) => setConnectionStatus(status),
+      onStatus: ({ status }) => {
+        if (status === "connected") {
+          hasConnectedOnce = true;
+          setConnectionState("connected");
+        } else {
+          setConnectionState(hasConnectedOnce ? "reconnecting" : "connecting");
+        }
+      },
       onSynced: () => {
         setIsSynced(true);
         syncTitleFromMeta();
@@ -68,7 +79,6 @@ export function useBoardSync({ boardId }: { boardId: string }) {
 
   const handleCommitTitle = () => {
     if (boardTitle.trim().length === 0) {
-      setBoardTitle(DEFAULT_BOARD_TITLE);
       handleTitleChange(DEFAULT_BOARD_TITLE);
     }
   };
@@ -95,6 +105,7 @@ export function useBoardSync({ boardId }: { boardId: string }) {
   );
 
   return {
+    connectionState,
     boardTitle,
     handleCommitTitle,
     handleTitleChange,

@@ -17,6 +17,7 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
   const handleBackToHome = () => navigate("/");
 
   const {
+    connectionState,
     boardTitle,
     handleTitleChange,
     handleCommitTitle,
@@ -58,6 +59,7 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
         renderTopRightUI={() => {
           return (
             <CanvasCustomHeader
+              connectionState={connectionState}
               title={boardTitle}
               handleTitleChange={handleTitleChange}
               handleCommitTitle={handleCommitTitle}

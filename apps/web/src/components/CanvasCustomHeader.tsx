@@ -1,15 +1,19 @@
 import { useState, useRef, useEffect } from "react";
 import { Button, Input } from "./ui";
-import { Link } from "lucide-react";
+import { Link, Wifi, WifiSync } from "lucide-react";
 import { toast } from "sonner";
 
+import type { ConnectionState } from "@/sync/useBoardSync";
+
 interface CanvasCustomHeaderProps {
+  connectionState: ConnectionState;
   title: string;
   handleTitleChange: (e: string) => void;
   handleCommitTitle: () => void;
 }
 
 export default function CanvasCustomHeader({
+  connectionState,
   title,
   handleTitleChange,
   handleCommitTitle,
@@ -45,6 +49,18 @@ export default function CanvasCustomHeader({
 
   return (
     <div className="flex items-center gap-2">
+      <span
+        role="status"
+        aria-live="polite"
+        className="flex items-center gap-1.5 text-xs text-muted-foreground"
+      >
+        {connectionState === "connected" ? (
+          <Wifi className="h-4 w-4 text-green-500" aria-hidden="true" />
+        ) : (
+          <WifiSync className="h-4 w-4 text-amber-500" aria-hidden="true" />
+        )}
+        <span className="capitalize">{connectionState}</span>
+      </span>
       <Input
         variant="ghost"
         inputSize="sm"
