@@ -1,7 +1,8 @@
+import * as Y from "yjs";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { createExcalidrawYjsAdapter } from "@/sync/excalidrawYjsAdapter";
-import * as Y from "yjs";
+import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
 
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawYjsAdapter } from "@/sync/excalidrawYjsAdapter";
@@ -9,11 +10,14 @@ import type { WebSocketStatus } from "@hocuspocus/provider";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 export function useBoardSync({ boardId }: { boardId: string }) {
+  const [boardTitle, setBoardTitle] = useState<string>(DEFAULT_BOARD_TITLE);
+
   const [_connectionStatus, setConnectionStatus] = useState<WebSocketStatus>(
     "disconnected" as WebSocketStatus
   );
   const [_isSynced, setIsSynced] = useState(false);
 
+  const yMetaRef = useRef<Y.Map<string> | null>(null);
   const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null);
   const adapterRef =
     useRef<ExcalidrawYjsAdapter<OrderedExcalidrawElement> | null>(null);
@@ -21,6 +25,16 @@ export function useBoardSync({ boardId }: { boardId: string }) {
   useEffect(() => {
     const doc = new Y.Doc();
     const wsUrl = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`;
+
+    const yMeta = doc.getMap<string>("meta");
+    yMetaRef.current = yMeta;
+
+    const syncTitleFromMeta = () => {
+      const next = yMeta.get("title");
+      if (typeof next === "string") setBoardTitle(next);
+    };
+
+    yMeta.observe(syncTitleFromMeta);
 
     const adapter = createExcalidrawYjsAdapter<OrderedExcalidrawElement>({
       doc,
@@ -36,18 +50,33 @@ export function useBoardSync({ boardId }: { boardId: string }) {
       onStatus: ({ status }) => setConnectionStatus(status),
       onSynced: () => {
         setIsSynced(true);
+        syncTitleFromMeta();
         const elements = adapter.getElements();
         excalidrawApiRef.current?.updateScene({ elements });
       },
     });
 
     return () => {
+      yMeta.unobserve(syncTitleFromMeta);
+      yMetaRef.current = null;
       adapterRef.current = null;
       adapter.destroy();
       provider.destroy();
       doc.destroy();
     };
   }, [boardId]);
+
+  const handleCommitTitle = () => {
+    if (boardTitle.trim().length === 0) {
+      setBoardTitle(DEFAULT_BOARD_TITLE);
+      handleTitleChange(DEFAULT_BOARD_TITLE);
+    }
+  };
+
+  const handleTitleChange = (value: string) => {
+    setBoardTitle(value);
+    yMetaRef.current?.set("title", value);
+  };
 
   const bindExcalidrawApi = useCallback(
     (api: ExcalidrawImperativeAPI) => (excalidrawApiRef.current = api),
@@ -66,7 +95,9 @@ export function useBoardSync({ boardId }: { boardId: string }) {
   );
 
   return {
-    adapterRef,
+    boardTitle,
+    handleCommitTitle,
+    handleTitleChange,
     bindExcalidrawApi,
     pushLocalElements,
     getLocalElements,

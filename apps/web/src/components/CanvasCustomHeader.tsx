@@ -3,8 +3,17 @@ import { Button, Input } from "./ui";
 import { Link } from "lucide-react";
 import { toast } from "sonner";
 
-export default function CanvasCustomHeader() {
-  const [title, setTitle] = useState<string>("Untitled Board");
+interface CanvasCustomHeaderProps {
+  title: string;
+  handleTitleChange: (e: string) => void;
+  handleCommitTitle: () => void;
+}
+
+export default function CanvasCustomHeader({
+  title,
+  handleTitleChange,
+  handleCommitTitle,
+}: CanvasCustomHeaderProps) {
   const [isLinkCopied, setIsLinkCopied] = useState<boolean>(false);
 
   const COPY_FEEDBACK_MS = 3_000;
@@ -17,10 +26,6 @@ export default function CanvasCustomHeader() {
       }
     };
   }, []);
-
-  const handleCommitTitle = () => {
-    if (title.length === 0) setTitle("Untitled Board");
-  };
 
   const handleCopyLink = async () => {
     try {
@@ -45,7 +50,7 @@ export default function CanvasCustomHeader() {
         inputSize="sm"
         aria-label="Board title"
         value={title}
-        onChange={e => setTitle(e.target.value)}
+        onChange={e => handleTitleChange(e.target.value)}
         onBlur={handleCommitTitle}
         onKeyDown={e => {
           if (e.key === "Enter") e.currentTarget.blur();

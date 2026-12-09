@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
@@ -16,8 +16,18 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
   const navigate = useNavigate();
   const handleBackToHome = () => navigate("/");
 
-  const { bindExcalidrawApi, pushLocalElements, getLocalElements } =
-    useBoardSync({ boardId });
+  const {
+    boardTitle,
+    handleTitleChange,
+    handleCommitTitle,
+    bindExcalidrawApi,
+    pushLocalElements,
+    getLocalElements,
+  } = useBoardSync({ boardId });
+
+  useEffect(() => {
+    document.title = `${boardTitle} — Collaboard`;
+  }, [boardTitle]);
 
   return (
     <div
@@ -46,7 +56,13 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
           }
         }}
         renderTopRightUI={() => {
-          return <CanvasCustomHeader />;
+          return (
+            <CanvasCustomHeader
+              title={boardTitle}
+              handleTitleChange={handleTitleChange}
+              handleCommitTitle={handleCommitTitle}
+            />
+          );
         }}
         onChange={elements => {
           pushLocalElements([...elements]);
