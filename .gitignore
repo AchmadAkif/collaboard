@@ -13,4 +13,6 @@ test-results/
 blob-report/
 playwright/.cache/
 .DS_Store
+docs/agents
 .agents/
+AGENTS.md
