@@ -19,10 +19,10 @@ interface BoardCanvasProps {
 
 export function BoardCanvas({ boardId }: BoardCanvasProps) {
   const [isReady, setIsReady] = useState(false);
-  const [connectionStatus, setConnectionStatus] = useState<WebSocketStatus>(
+  const [_connectionStatus, setConnectionStatus] = useState<WebSocketStatus>(
     "disconnected" as WebSocketStatus
   );
-  const [isSynced, setIsSynced] = useState(false);
+  const [_isSynced, setIsSynced] = useState(false);
 
   const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null);
   const adapterRef =
