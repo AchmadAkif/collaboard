@@ -2,6 +2,16 @@ import * as Y from "yjs";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { createExcalidrawYjsAdapter } from "@/sync/excalidrawYjsAdapter";
+import {
+  loadOrCreateParticipantIdentity,
+  saveParticipantDisplayName,
+  type ParticipantIdentity,
+} from "@/sync/participantIdentity";
+import {
+  createParticipantAwareness,
+  type ActiveParticipant,
+  type ParticipantAwarenessAdapter,
+} from "@/sync/participantAwareness";
 import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
 
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
@@ -23,6 +33,11 @@ export function deriveConnectionState(
 
 export function useBoardSync({ boardId }: { boardId: string }) {
   const [boardTitle, setBoardTitle] = useState<string>(DEFAULT_BOARD_TITLE);
+  const [participantIdentity, setParticipantIdentity] =
+    useState<ParticipantIdentity>(() =>
+      loadOrCreateParticipantIdentity(window.localStorage)
+    );
+  const [participants, setParticipants] = useState<ActiveParticipant[]>([]);
 
   const [connectionState, setConnectionState] =
     useState<ConnectionState>("connecting");
@@ -32,6 +47,16 @@ export function useBoardSync({ boardId }: { boardId: string }) {
   const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null);
   const adapterRef =
     useRef<ExcalidrawYjsAdapter<OrderedExcalidrawElement> | null>(null);
+  const participantIdentityRef = useRef<ParticipantIdentity>(
+    participantIdentity
+  );
+  const participantAwarenessRef = useRef<ParticipantAwarenessAdapter | null>(
+    null
+  );
+
+  useEffect(() => {
+    participantIdentityRef.current = participantIdentity;
+  }, [participantIdentity]);
 
   useEffect(() => {
     setConnectionState("connecting");
@@ -76,6 +101,15 @@ export function useBoardSync({ boardId }: { boardId: string }) {
       },
     });
 
+    const participantAwareness = provider.awareness
+      ? createParticipantAwareness({
+          awareness: provider.awareness,
+          identity: participantIdentityRef.current,
+          onParticipantsChange: setParticipants,
+        })
+      : null;
+    participantAwarenessRef.current = participantAwareness;
+
     const handleOffline = () => {
       if (hasConnectedOnce) {
         setConnectionState("reconnecting");
@@ -85,15 +119,25 @@ export function useBoardSync({ boardId }: { boardId: string }) {
     const handleOnline = () => {
       provider.connect();
     };
+    const handlePageHide = () => {
+      participantAwareness?.destroy();
+      provider.disconnect();
+    };
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("beforeunload", handlePageHide);
 
     return () => {
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("beforeunload", handlePageHide);
       yMeta.unobserve(syncTitleFromMeta);
       yMetaRef.current = null;
       adapterRef.current = null;
+      participantAwarenessRef.current = null;
+      participantAwareness?.destroy();
       adapter.destroy();
       provider.destroy();
       doc.destroy();
@@ -110,6 +154,17 @@ export function useBoardSync({ boardId }: { boardId: string }) {
     setBoardTitle(value);
     yMetaRef.current?.set("title", value);
   };
+
+  const handleParticipantNameChange = useCallback((nextName: string) => {
+    const updated = saveParticipantDisplayName(
+      window.localStorage,
+      participantIdentityRef.current,
+      nextName
+    );
+    participantIdentityRef.current = updated;
+    setParticipantIdentity(updated);
+    participantAwarenessRef.current?.setDisplayName(updated.name);
+  }, []);
 
   const bindExcalidrawApi = useCallback(
     (api: ExcalidrawImperativeAPI) => (excalidrawApiRef.current = api),
@@ -130,8 +185,11 @@ export function useBoardSync({ boardId }: { boardId: string }) {
   return {
     connectionState,
     boardTitle,
+    participantIdentity,
+    participants,
     handleCommitTitle,
     handleTitleChange,
+    handleParticipantNameChange,
     bindExcalidrawApi,
     pushLocalElements,
     getLocalElements,

@@ -2,21 +2,30 @@ import { useState, useRef, useEffect } from "react";
 import { Button, Input } from "./ui";
 import { Link, Wifi, WifiSync } from "lucide-react";
 import { toast } from "sonner";
+import { ParticipantsIndicator } from "./ParticipantsIndicator";
 
 import type { ConnectionState } from "@/sync/useBoardSync";
+import type { ActiveParticipant } from "@/sync/participantAwareness";
+import type { ParticipantIdentity } from "@/sync/participantIdentity";
 
 interface CanvasCustomHeaderProps {
   connectionState: ConnectionState;
   title: string;
+  participants: ActiveParticipant[];
+  participantIdentity: ParticipantIdentity;
   handleTitleChange: (e: string) => void;
   handleCommitTitle: () => void;
+  handleParticipantNameChange: (nextName: string) => void;
 }
 
 export default function CanvasCustomHeader({
   connectionState,
   title,
+  participants,
+  participantIdentity,
   handleTitleChange,
   handleCommitTitle,
+  handleParticipantNameChange,
 }: CanvasCustomHeaderProps) {
   const [isLinkCopied, setIsLinkCopied] = useState<boolean>(false);
 
@@ -72,6 +81,11 @@ export default function CanvasCustomHeader({
           if (e.key === "Enter") e.currentTarget.blur();
         }}
         className="w-56 font-medium"
+      />
+      <ParticipantsIndicator
+        participants={participants}
+        selfIdentity={participantIdentity}
+        onParticipantNameChange={handleParticipantNameChange}
       />
       <Button onClick={handleCopyLink}>
         {isLinkCopied ? (

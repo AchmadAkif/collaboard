@@ -19,8 +19,11 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
   const {
     connectionState,
     boardTitle,
+    participantIdentity,
+    participants,
     handleTitleChange,
     handleCommitTitle,
+    handleParticipantNameChange,
     bindExcalidrawApi,
     pushLocalElements,
     getLocalElements,
@@ -61,8 +64,11 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
             <CanvasCustomHeader
               connectionState={connectionState}
               title={boardTitle}
+              participants={participants}
+              participantIdentity={participantIdentity}
               handleTitleChange={handleTitleChange}
               handleCommitTitle={handleCommitTitle}
+              handleParticipantNameChange={handleParticipantNameChange}
             />
           );
         }}
