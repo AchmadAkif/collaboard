@@ -1,24 +1,37 @@
 import { expect, test } from "@playwright/test";
 
-test("assigns guest identity, syncs inline rename live and across reloads, and removes disconnected Participants promptly", async ({
+test("assigns per-tab guest identity via sessionStorage, syncs inline rename live and across reloads, and removes disconnected Participants promptly", async ({
   browser,
 }) => {
   const boardUrl = `/b/e2e-participants-${Date.now()}`;
-  const contextA = await browser.newContext();
-  const contextB = await browser.newContext();
+  const context = await browser.newContext();
 
   try {
-    const pageA = await contextA.newPage();
-    const pageB = await contextB.newPage();
+    // Tab A joins and gets a random friendly guest display name
+    const pageA = await context.newPage();
+    await pageA.goto(boardUrl);
+    await expect(
+      pageA.getByRole("status").filter({ hasText: /connected/i })
+    ).toContainText(/connected/i, { timeout: 15_000 });
 
-    await Promise.all([pageA.goto(boardUrl), pageB.goto(boardUrl)]);
+    await pageA.getByRole("button", { name: "Active participants" }).click();
+    const nameInputA = pageA.getByRole("textbox", {
+      name: "Your display name",
+    });
+    const initialNameA = await nameInputA.inputValue();
+    expect(initialNameA).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
 
-    const statusA = pageA.getByRole("status").filter({ hasText: /connected/i });
-    const statusB = pageB.getByRole("status").filter({ hasText: /connected/i });
-    await expect(statusA).toContainText(/connected/i, { timeout: 15_000 });
-    await expect(statusB).toContainText(/connected/i, { timeout: 15_000 });
+    // Tab A saves a custom name in its sessionStorage
+    await nameInputA.fill("Ada Lovelace");
+    await nameInputA.press("Enter");
 
-    // Both Participants see count = 2 in the Board header
+    // Tab B opens in the same browser context -> gets its own fresh random identity
+    const pageB = await context.newPage();
+    await pageB.goto(boardUrl);
+    await expect(
+      pageB.getByRole("status").filter({ hasText: /connected/i })
+    ).toContainText(/connected/i, { timeout: 15_000 });
+
     await expect(pageA.getByTestId("participant-count")).toHaveText("2", {
       timeout: 10_000,
     });
@@ -26,33 +39,25 @@ test("assigns guest identity, syncs inline rename live and across reloads, and r
       timeout: 10_000,
     });
 
-    // Open the active Participants panel on both tabs
-    await pageA.getByRole("button", { name: "Active participants" }).click();
     await pageB.getByRole("button", { name: "Active participants" }).click();
-
-    const nameInputA = pageA.getByRole("textbox", {
-      name: "Your display name",
-    });
     const nameInputB = pageB.getByRole("textbox", {
       name: "Your display name",
     });
-
-    // Random friendly guest display names were assigned on join
-    const initialNameA = await nameInputA.inputValue();
     const initialNameB = await nameInputB.inputValue();
-    expect(initialNameA).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
     expect(initialNameB).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
+    expect(initialNameB).not.toBe("Ada Lovelace");
 
-    // Participant A edits their guest display name -> updates live for Participant B
-    await nameInputA.fill("Ada Lovelace");
+    // Live rename from Tab A propagates to Tab B without affecting Tab B's own name
+    await nameInputA.fill("Grace Hopper");
     await nameInputA.press("Enter");
 
     const listB = pageB.getByRole("list", {
       name: "Active participants list",
     });
-    await expect(listB).toContainText("Ada Lovelace", { timeout: 10_000 });
+    await expect(listB).toContainText("Grace Hopper", { timeout: 10_000 });
+    await expect(nameInputB).toHaveValue(initialNameB);
 
-    // Reloading Participant A preserves the edited display name from localStorage
+    // Reloading Tab A preserves the edited display name from sessionStorage
     await pageA.reload();
     await expect(
       pageA.getByRole("status").filter({ hasText: /connected/i })
@@ -64,9 +69,9 @@ test("assigns guest identity, syncs inline rename live and across reloads, and r
     await pageA.getByRole("button", { name: "Active participants" }).click();
     await expect(
       pageA.getByRole("textbox", { name: "Your display name" })
-    ).toHaveValue("Ada Lovelace");
+    ).toHaveValue("Grace Hopper");
 
-    // Closing Participant B's tab promptly removes them from Participant A's active list
+    // Closing Tab B promptly removes it from Tab A's active list
     await pageB.close();
 
     await expect(pageA.getByTestId("participant-count")).toHaveText("1", {
@@ -80,7 +85,6 @@ test("assigns guest identity, syncs inline rename live and across reloads, and r
     });
     await expect(listA).not.toContainText(initialNameB);
   } finally {
-    await contextA.close();
-    await contextB.close();
+    await context.close();
   }
 });

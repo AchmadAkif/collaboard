@@ -35,7 +35,7 @@ export function useBoardSync({ boardId }: { boardId: string }) {
   const [boardTitle, setBoardTitle] = useState<string>(DEFAULT_BOARD_TITLE);
   const [participantIdentity, setParticipantIdentity] =
     useState<ParticipantIdentity>(() =>
-      loadOrCreateParticipantIdentity(window.localStorage)
+      loadOrCreateParticipantIdentity(window.sessionStorage)
     );
   const [participants, setParticipants] = useState<ActiveParticipant[]>([]);
 
@@ -170,7 +170,7 @@ export function useBoardSync({ boardId }: { boardId: string }) {
 
   const handleParticipantNameChange = useCallback((nextName: string) => {
     const updated = saveParticipantDisplayName(
-      window.localStorage,
+      window.sessionStorage,
       participantIdentityRef.current,
       nextName
     );
