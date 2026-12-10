@@ -182,4 +182,117 @@ describe("participantAwareness", () => {
 
     adapterB.destroy();
   });
+
+  it("initializes local Awareness payload with participant id, null pointer, and empty selection", () => {
+    const docA = new Y.Doc();
+    const awarenessA = new Awareness(docA);
+
+    const adapterA = createParticipantAwareness({
+      awareness: awarenessA,
+      identity: { name: "Agile Alpaca", color: "#2563EB" },
+      onParticipantsChange: vi.fn(),
+    });
+
+    expect(awarenessA.getLocalState()).toEqual({
+      participant: {
+        id: String(docA.clientID),
+        name: "Agile Alpaca",
+        color: "#2563EB",
+      },
+      pointer: null,
+      selectedElementIds: {},
+    });
+
+    adapterA.destroy();
+  });
+
+  it("maps remote pointer and selectedElementIds into Excalidraw collaborators and excludes self", () => {
+    const docA = new Y.Doc();
+    const docB = new Y.Doc();
+    const awarenessA = new Awareness(docA);
+    const awarenessB = new Awareness(docB);
+    linkAwareness(awarenessA, awarenessB);
+
+    const onCollaboratorsB = vi.fn();
+
+    const adapterA = createParticipantAwareness({
+      awareness: awarenessA,
+      identity: { name: "Agile Alpaca", color: "#2563EB" },
+      onParticipantsChange: vi.fn(),
+    });
+    const adapterB = createParticipantAwareness({
+      awareness: awarenessB,
+      identity: { name: "Bold Bear", color: "#E11D48" },
+      onParticipantsChange: vi.fn(),
+      onCollaboratorsChange: onCollaboratorsB,
+    });
+
+    adapterA.setPointer({ x: 120, y: 80, tool: "pointer" });
+    adapterA.setSelectedElementIds({ "rect-1": true });
+
+    const collaboratorsB = adapterB.getCollaborators();
+    expect(collaboratorsB.size).toBe(1);
+    expect(collaboratorsB.has(String(docB.clientID) as never)).toBe(false);
+    expect(collaboratorsB.get(String(docA.clientID) as never)).toEqual({
+      id: String(docA.clientID),
+      socketId: String(docA.clientID),
+      username: "Agile Alpaca",
+      color: {
+        background: "#2563EB",
+        stroke: "#2563EB",
+      },
+      pointer: { x: 120, y: 80, tool: "pointer" },
+      selectedElementIds: { "rect-1": true },
+    });
+
+    // Repeating the same selection should not emit a redundant Awareness update
+    const callCountBefore = onCollaboratorsB.mock.calls.length;
+    adapterA.setSelectedElementIds({ "rect-1": true });
+    expect(onCollaboratorsB.mock.calls.length).toBe(callCountBefore);
+
+    // Clearing selection broadcasts the empty selection
+    adapterA.setSelectedElementIds({});
+    expect(
+      adapterB.getCollaborators().get(String(docA.clientID) as never)
+        ?.selectedElementIds
+    ).toEqual({});
+
+    adapterA.destroy();
+    adapterB.destroy();
+  });
+
+  it("clears remote collaborator cursor and selection promptly when a peer disconnects", () => {
+    const docA = new Y.Doc();
+    const docB = new Y.Doc();
+    const awarenessA = new Awareness(docA);
+    const awarenessB = new Awareness(docB);
+    linkAwareness(awarenessA, awarenessB);
+
+    const onCollaboratorsB = vi.fn();
+
+    const adapterA = createParticipantAwareness({
+      awareness: awarenessA,
+      identity: { name: "Agile Alpaca", color: "#2563EB" },
+      onParticipantsChange: vi.fn(),
+    });
+    const adapterB = createParticipantAwareness({
+      awareness: awarenessB,
+      identity: { name: "Bold Bear", color: "#E11D48" },
+      onParticipantsChange: vi.fn(),
+      onCollaboratorsChange: onCollaboratorsB,
+    });
+
+    adapterA.setPointer({ x: 200, y: 150, tool: "pointer" });
+    adapterA.setSelectedElementIds({ "shape-1": true });
+    expect(adapterB.getCollaborators().size).toBe(1);
+
+    adapterA.destroy();
+
+    expect(adapterB.getCollaborators().size).toBe(0);
+    const lastMap = onCollaboratorsB.mock.calls.at(-1)?.[0];
+    expect(lastMap).toBeInstanceOf(Map);
+    expect(lastMap?.size).toBe(0);
+
+    adapterB.destroy();
+  });
 });
