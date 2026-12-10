@@ -27,6 +27,9 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
     bindExcalidrawApi,
     pushLocalElements,
     getLocalElements,
+    updateLocalPointer,
+    updateLocalSelection,
+    getRemoteCollaborators,
   } = useBoardSync({ boardId });
 
   useEffect(() => {
@@ -54,8 +57,17 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
           if (api) {
             setIsReady(true);
             const elements = getLocalElements() ?? [];
-            if (elements?.length > 0) {
-              api.updateScene({ elements });
+            const collaborators = getRemoteCollaborators();
+            if (
+              elements?.length > 0 ||
+              (collaborators && collaborators.size > 0)
+            ) {
+              api.updateScene({
+                ...(elements.length > 0 ? { elements } : {}),
+                ...(collaborators && collaborators.size > 0
+                  ? { collaborators }
+                  : {}),
+              });
             }
           }
         }}
@@ -72,8 +84,12 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
             />
           );
         }}
-        onChange={elements => {
+        onChange={(elements, appState) => {
           pushLocalElements([...elements]);
+          updateLocalSelection(appState.selectedElementIds);
+        }}
+        onPointerUpdate={payload => {
+          updateLocalPointer(payload.pointer);
         }}
       >
         <MainMenu>

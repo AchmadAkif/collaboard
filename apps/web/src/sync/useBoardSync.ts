@@ -1,7 +1,10 @@
 import * as Y from "yjs";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { HocuspocusProvider } from "@hocuspocus/provider";
-import { createExcalidrawYjsAdapter } from "@/sync/excalidrawYjsAdapter";
+import {
+  createExcalidrawYjsAdapter,
+  type ExcalidrawYjsAdapter,
+} from "@/sync/excalidrawYjsAdapter";
 import {
   loadOrCreateParticipantIdentity,
   saveParticipantDisplayName,
@@ -11,11 +14,12 @@ import {
   createParticipantAwareness,
   type ActiveParticipant,
   type ParticipantAwarenessAdapter,
+  type ParticipantPointer,
+  type SelectedElementIds,
 } from "@/sync/participantAwareness";
 import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
 
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { ExcalidrawYjsAdapter } from "@/sync/excalidrawYjsAdapter";
 import type { WebSocketStatus } from "@hocuspocus/provider";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
@@ -47,9 +51,8 @@ export function useBoardSync({ boardId }: { boardId: string }) {
   const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null);
   const adapterRef =
     useRef<ExcalidrawYjsAdapter<OrderedExcalidrawElement> | null>(null);
-  const participantIdentityRef = useRef<ParticipantIdentity>(
-    participantIdentity
-  );
+  const participantIdentityRef =
+    useRef<ParticipantIdentity>(participantIdentity);
   const participantAwarenessRef = useRef<ParticipantAwarenessAdapter | null>(
     null
   );
@@ -106,6 +109,8 @@ export function useBoardSync({ boardId }: { boardId: string }) {
           awareness: provider.awareness,
           identity: participantIdentityRef.current,
           onParticipantsChange: setParticipants,
+          onCollaboratorsChange: collaborators =>
+            excalidrawApiRef.current?.updateScene({ collaborators }),
         })
       : null;
     participantAwarenessRef.current = participantAwareness;
@@ -195,6 +200,25 @@ export function useBoardSync({ boardId }: { boardId: string }) {
     []
   );
 
+  const updateLocalPointer = useCallback(
+    (pointer: ParticipantPointer | null) =>
+      participantAwarenessRef.current?.setPointer(pointer),
+    []
+  );
+
+  const updateLocalSelection = useCallback(
+    (selectedElementIds: SelectedElementIds) =>
+      participantAwarenessRef.current?.setSelectedElementIds(
+        selectedElementIds
+      ),
+    []
+  );
+
+  const getRemoteCollaborators = useCallback(
+    () => participantAwarenessRef.current?.getCollaborators(),
+    []
+  );
+
   return {
     connectionState,
     boardTitle,
@@ -206,5 +230,8 @@ export function useBoardSync({ boardId }: { boardId: string }) {
     bindExcalidrawApi,
     pushLocalElements,
     getLocalElements,
+    updateLocalPointer,
+    updateLocalSelection,
+    getRemoteCollaborators,
   };
 }

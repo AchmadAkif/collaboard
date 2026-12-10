@@ -33,6 +33,24 @@ export function ParticipantsIndicator({
     setDraftName(selfIdentity.name);
   }, [selfIdentity.name]);
 
+  /**
+   * Mirrors Excalidraw's internal `getClientColor` hashing algorithm.
+   *
+   * Excalidraw ignores `collaborator.color` when rendering remote cursors and
+   * selection highlights, and instead derives a pastel HSL color deterministically
+   * from `collaborator.id || socketId`. Using the same hash here keeps each
+   * Participant's header avatar color aligned with their canvas cursor and
+   * selection outline.
+   */
+  const getExcalidrawClientColor = (id: string): string => {
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) {
+      hash = (hash << 5) - hash + id.charCodeAt(i);
+    }
+    const hue = (Math.abs(hash) % 37) * 10;
+    return `hsl(${hue}, 100%, 83%)`;
+  };
+
   const commitName = useCallback(() => {
     if (skipNextCommitRef.current) {
       skipNextCommitRef.current = false;
@@ -96,8 +114,12 @@ export function ParticipantsIndicator({
           {visibleAvatars.map(participant => (
             <span
               key={participant.id}
-              className="flex h-5 w-5 items-center justify-center rounded-full border border-background text-[10px] font-semibold text-white"
-              style={{ backgroundColor: participant.color }}
+              className="flex h-5 w-5 items-center justify-center rounded-full border border-background text-[10px] font-semibold text-slate-900"
+              style={{
+                backgroundColor: getExcalidrawClientColor(
+                  String(participant.id)
+                ),
+              }}
               title={participant.name}
             >
               {getInitials(participant.name)}
@@ -109,7 +131,10 @@ export function ParticipantsIndicator({
             </span>
           )}
         </div>
-        <Users className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+        <Users
+          className="h-3.5 w-3.5 text-muted-foreground"
+          aria-hidden="true"
+        />
         <span data-testid="participant-count" className="text-xs font-medium">
           {participants.length}
         </span>
@@ -132,8 +157,12 @@ export function ParticipantsIndicator({
                 className="flex items-center gap-2 text-sm"
               >
                 <span
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white"
-                  style={{ backgroundColor: participant.color }}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-slate-900"
+                  style={{
+                    backgroundColor: getExcalidrawClientColor(
+                      String(participant.id)
+                    ),
+                  }}
                   aria-hidden="true"
                 >
                   {getInitials(participant.name)}
