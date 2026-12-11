@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@collaboard/shared": "workspace:*",
+    "@hocuspocus/extension-database": "4.9.0",
     "@hocuspocus/server": "^4.9.0",
     "better-sqlite3": "^13.2.0",
     "express": "^5.3.0",
