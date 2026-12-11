@@ -59,3 +59,9 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Hide built-in Excalidraw participant badge. Use our custom <ParticipantIndicator/> instead */
+.excalidraw .UserList,
+.excalidraw .UserList-wrapper {
+  display: none !important;
+}
