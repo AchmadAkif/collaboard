@@ -10,7 +10,8 @@ const defaultStaticDir =
     : undefined;
 
 const staticDir = process.env.STATIC_DIR ?? defaultStaticDir;
-const server = createServer({ port, address, staticDir });
+const dbPath = process.env.DATABASE_PATH;
+const server = createServer({ port, address, staticDir, dbPath });
 
 await server.listen();
 console.log(`Collaboard server listening on http://localhost:${port}`);

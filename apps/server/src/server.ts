@@ -1,17 +1,19 @@
 import { createServer as createHttpServer } from "node:http";
-import type { IncomingMessage, Server as HttpServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import express from "express";
 import { nanoid } from "nanoid";
-import type { Express } from "express";
 import { Hocuspocus } from "@hocuspocus/server";
 import { WebSocketServer } from "ws";
-import type { RawData } from "ws";
-import type { HealthResponse, CreateBoardResponse } from "@collaboard/shared";
 import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
 import { createDb } from "./db.js";
-import type { Database as SqliteDatabase } from "better-sqlite3";
 import { resolve } from "node:path";
+import { createBoardDatabaseExtension } from "./persistence.js";
+
+import type { IncomingMessage, Server as HttpServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Express } from "express";
+import type { RawData } from "ws";
+import type { HealthResponse, CreateBoardResponse } from "@collaboard/shared";
+import type { Database as SqliteDatabase } from "better-sqlite3";
 
 export interface ServerOptions {
   port?: number;
@@ -19,6 +21,8 @@ export interface ServerOptions {
   quiet?: boolean;
   dbPath?: string;
   staticDir?: string;
+  debounce?: number;
+  maxDebounce?: number;
 }
 
 export interface CollaboardServer {
@@ -70,6 +74,8 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
     quiet = false,
     dbPath,
     staticDir,
+    debounce,
+    maxDebounce,
   } = options;
 
   const app = express();
@@ -123,7 +129,12 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
     });
   }
 
-  const hocuspocus = new Hocuspocus({ quiet });
+  const hocuspocus = new Hocuspocus({
+    quiet,
+    debounce,
+    maxDebounce,
+    extensions: [createBoardDatabaseExtension(db)],
+  });
   const httpServer = createHttpServer(app);
   const wss = new WebSocketServer({ noServer: true });
 
