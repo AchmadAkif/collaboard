@@ -160,6 +160,8 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
     });
   });
 
+  let destroyPromise: Promise<void> | null = null;
+
   return {
     app,
     httpServer,
@@ -187,18 +189,50 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
         });
       });
     },
-    async destroy() {
-      hocuspocus.closeConnections();
-      await hocuspocus.hooks("onDestroy", { instance: hocuspocus });
-      await new Promise<void>(resolve => {
-        wss.close(() => resolve());
-      });
-      if (httpServer.listening) {
-        await new Promise<void>((resolve, reject) => {
-          httpServer.close(err => (err ? reject(err) : resolve()));
+    destroy() {
+      destroyPromise ??= (async () => {
+        // 1. Stop accepting new HTTP/WebSocket connections immediately
+        const httpClosePromise = httpServer.listening
+          ? new Promise<void>((resolve, reject) => {
+              httpServer.close(err => (err ? reject(err) : resolve()));
+            })
+          : Promise.resolve();
+
+        // 2. Disconnect Participants, flush all pending debounced Board writes,
+        //    and wait until every Board has finished storing and unloaded
+        await new Promise<void>(resolve => {
+          if (hocuspocus.getDocumentsCount() === 0) {
+            resolve();
+            return;
+          }
+
+          hocuspocus.configuration.extensions.push({
+            async afterUnloadDocument({ instance }) {
+              if (instance.getDocumentsCount() === 0) {
+                resolve();
+              }
+            },
+          });
+
+          hocuspocus.closeConnections();
+          hocuspocus.flushPendingStores();
         });
-      }
-      db.close();
+
+        // 3. Run Hocuspocus onDestroy hooks, close WS + HTTP servers, then close SQLite last
+        await hocuspocus.hooks("onDestroy", { instance: hocuspocus });
+        for (const client of wss.clients) {
+          client.terminate();
+        }
+        await new Promise<void>(resolve => {
+          wss.close(() => resolve());
+        });
+        await httpClosePromise;
+        if (db.open) {
+          db.close();
+        }
+      })();
+
+      return destroyPromise;
     },
   };
 }

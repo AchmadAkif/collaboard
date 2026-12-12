@@ -71,13 +71,17 @@ describe("Board SQLite persistence", () => {
     return join(dir, "collaboard.sqlite");
   }
 
-  async function startServerWithDb(dbPath: string) {
+  async function startServerWithDb(
+    dbPath: string,
+    debounce = 50,
+    maxDebounce = 200
+  ) {
     const server = createServer({
       port: 0,
       quiet: true,
       dbPath,
-      debounce: 50,
-      maxDebounce: 200,
+      debounce,
+      maxDebounce,
     });
     servers.push(server);
     await server.listen();
@@ -260,5 +264,78 @@ describe("Board SQLite persistence", () => {
     });
 
     expect(selectRow.get(created.id)?.title).toBe(DEFAULT_BOARD_TITLE);
+  });
+
+  it("flushes dirty Boards within the debounce window on graceful shutdown and closes SQLite", async () => {
+    const dbPath = createTempDbPath();
+    // Use a 60s debounce so normal debounced writes cannot fire during this test
+    const server1 = await startServerWithDb(dbPath, 60_000, 60_000);
+
+    const createRes = await fetch(
+      `http://127.0.0.1:${server1.address.port}/api/boards`,
+      { method: "POST" }
+    );
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as { id: string };
+
+    const clientA = await connectClient(server1.address.port, created.id);
+
+    const shape: TestElement = {
+      id: "rapid-shape-1",
+      type: "rectangle",
+      version: 1,
+      versionNonce: 901,
+      isDeleted: false,
+    };
+    const stroke: TestElement = {
+      id: "rapid-stroke-1",
+      type: "freedraw",
+      version: 1,
+      versionNonce: 902,
+      isDeleted: false,
+    };
+
+    // Rapid edits made right before shutdown
+    clientA.doc.transact(() => {
+      clientA.elements.set(shape.id, shape);
+      clientA.elements.set(stroke.id, stroke);
+      clientA.meta.set("title", "Saved On Shutdown");
+    });
+
+    // Wait until the server's in-memory Y.Doc receives the updates
+    await waitForCondition(() => {
+      const serverDoc = server1.hocuspocus.documents.get(created.id);
+      return (
+        serverDoc?.getMap("meta").get("title") === "Saved On Shutdown" &&
+        serverDoc?.getMap("elements").has(stroke.id) === true
+      );
+    });
+
+    // Confirm SQLite has NOT been written yet (still inside the 60s debounce window)
+    const rowBeforeShutdown = server1.db
+      .prepare<[string], { state: Buffer | null }>(
+        "SELECT state FROM boards WHERE id = ?"
+      )
+      .get(created.id);
+    expect(rowBeforeShutdown?.state).toBeNull();
+
+    // Trigger graceful shutdown immediately while clientA is still connected
+    await server1.destroy();
+    servers.pop();
+
+    // SQLite handle must be closed, and calling destroy() again must be safe
+    expect(server1.db.open).toBe(false);
+    await expect(server1.destroy()).resolves.toBeUndefined();
+
+    clientA.provider.destroy();
+    clientA.doc.destroy();
+
+    // Restart against the exact same SQLite file and verify rapid edits survived
+    const server2 = await startServerWithDb(dbPath);
+    const clientB = await connectClient(server2.address.port, created.id);
+
+    expect(clientB.elements.get(shape.id)).toEqual(shape);
+    expect(clientB.elements.get(stroke.id)).toEqual(stroke);
+    expect(clientB.meta.get("title")).toBe("Saved On Shutdown");
   });
 });
