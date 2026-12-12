@@ -16,3 +16,4 @@ playwright/.cache/
 docs/agents
 .agents/
 AGENTS.md
+*.log
