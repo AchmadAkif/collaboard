@@ -1,12 +1,22 @@
+import { BrowserRouter, Route, Routes } from "react-router";
+import { BOARD_ROUTE_PREFIX } from "@collaboard/shared";
+import { Toaster } from "@/components/ui/sonner";
+import { HomePage } from "./pages/HomePage";
+import { BoardPage } from "./pages/BoardPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+
 export function App() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-6 text-slate-900">
-      <div className="max-w-md text-center">
-        <h1 className="text-4xl font-semibold tracking-tight">Collaboard</h1>
-        <p className="mt-3 text-base text-slate-600">
-          Real-time collaborative whiteboard via shareable links.
-        </p>
-      </div>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route
+          path={`${BOARD_ROUTE_PREFIX}/:boardId`}
+          element={<BoardPage />}
+        />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+      <Toaster position="bottom-right" />
+    </BrowserRouter>
   );
 }
