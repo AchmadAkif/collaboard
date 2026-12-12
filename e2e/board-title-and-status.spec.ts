@@ -2,8 +2,12 @@ import { expect, test } from "@playwright/test";
 
 test("syncs Board title and browser tab title live across two Participants", async ({
   browser,
+  request,
 }) => {
-  const boardUrl = `/b/e2e-title-${Date.now()}`;
+  const createRes = await request.post("/api/boards");
+  expect(createRes.status()).toBe(201);
+  const { id: boardId } = (await createRes.json()) as { id: string };
+  const boardUrl = `/b/${boardId}`;
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();
 
@@ -44,8 +48,12 @@ test("syncs Board title and browser tab title live across two Participants", asy
 
 test("shows reconnecting on brief network drop and re-syncs offline edits on reconnect", async ({
   browser,
+  request,
 }) => {
-  const boardUrl = `/b/e2e-reconnect-${Date.now()}`;
+  const createRes = await request.post("/api/boards");
+  expect(createRes.status()).toBe(201);
+  const { id: boardId } = (await createRes.json()) as { id: string };
+  const boardUrl = `/b/${boardId}`;
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();
 

@@ -203,6 +203,9 @@ importers:
       '@collaboard/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@hocuspocus/extension-database':
+        specifier: 4.9.0
+        version: 4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@hocuspocus/server':
         specifier: ^4.9.0
         version: 4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
@@ -314,11 +317,7 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
 
-  packages/shared:
-    dependencies:
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+  packages/shared: {}
 
 packages:
 
@@ -784,6 +783,11 @@ packages:
 
   '@hocuspocus/common@4.9.0':
     resolution: {integrity: sha512-lrp5gtT8kvLt9/MuRRQPKaveihv5emSsP9+sMCq2rx8xVGn33PZIv0haSGyb37CbAIlVaHb/yG22VKKMx+clYg==}
+
+  '@hocuspocus/extension-database@4.9.0':
+    resolution: {integrity: sha512-dL7IuQx6ask7x9lNOINK7MtNextmoFZLXQy+WXHTqs3NwEMheP0DBum8mLTm8tzf7nKVF52f13bvnHHoYrhDsg==}
+    peerDependencies:
+      yjs: ^13.6.8
 
   '@hocuspocus/provider@4.9.0':
     resolution: {integrity: sha512-I+B/bJs8SRCBZRRevdNkMGtCAE6S13hsTFX2SZ33iSSJC/4IZcsl5+St9/OYYxxkETfvelJKsmhtwdyIwXnsEg==}
@@ -2969,9 +2973,6 @@ packages:
     resolution: {integrity: sha512-q/UYvr1gOk4XII+Cu1CW2dINjYqJJFifTzogEaIARznrvX7uOlHsdTEXcnOBMuIsrCGEEKdNxi74kyMLZlKVfw==}
     engines: {node: '>=16.0.0', npm: '>=8.0.0'}
 
-  zod@4.6.7:
-    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
-
   zustand@4.5.7:
     resolution: {integrity: sha512-CHOUy7mu3lbD6o6LJLfllpjkzhHXSBlX8B9+qPddUsIfeF5S/UZ5q0kmCsnRqT1UHFQZchNFDDzMbQsuesHWlw==}
     engines: {node: '>=12.7.0'}
@@ -3360,6 +3361,14 @@ snapshots:
   '@hocuspocus/common@4.9.0':
     dependencies:
       lib0: 0.2.120
+
+  '@hocuspocus/extension-database@4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)':
+    dependencies:
+      '@hocuspocus/server': 4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
+      yjs: 13.6.33
+    transitivePeerDependencies:
+      - srvx
+      - y-protocols
 
   '@hocuspocus/provider@4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)':
     dependencies:
@@ -5478,8 +5487,6 @@ snapshots:
   yjs@13.6.33:
     dependencies:
       lib0: 0.2.120
-
-  zod@4.6.7: {}
 
   zustand@4.5.7(@types/react@19.3.3)(react@19.3.1):
     dependencies:

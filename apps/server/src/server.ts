@@ -1,17 +1,22 @@
 import { createServer as createHttpServer } from "node:http";
-import type { IncomingMessage, Server as HttpServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import express from "express";
 import { nanoid } from "nanoid";
-import type { Express } from "express";
 import { Hocuspocus } from "@hocuspocus/server";
 import { WebSocketServer } from "ws";
+import {
+  DEFAULT_BOARD_TITLE,
+  BOARD_NOT_FOUND_REASON,
+} from "@collaboard/shared";
+import { createDb } from "./db.js";
+import { resolve } from "node:path";
+import { createBoardDatabaseExtension } from "./persistence.js";
+
+import type { IncomingMessage, Server as HttpServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Express } from "express";
 import type { RawData } from "ws";
 import type { HealthResponse, CreateBoardResponse } from "@collaboard/shared";
-import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
-import { createDb } from "./db.js";
 import type { Database as SqliteDatabase } from "better-sqlite3";
-import { resolve } from "node:path";
 
 export interface ServerOptions {
   port?: number;
@@ -19,6 +24,8 @@ export interface ServerOptions {
   quiet?: boolean;
   dbPath?: string;
   staticDir?: string;
+  debounce?: number;
+  maxDebounce?: number;
 }
 
 export interface CollaboardServer {
@@ -70,6 +77,8 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
     quiet = false,
     dbPath,
     staticDir,
+    debounce,
+    maxDebounce,
   } = options;
 
   const app = express();
@@ -83,6 +92,10 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
 
   const insertBoard = db.prepare(
     "INSERT INTO boards (id, title, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+  );
+
+  const boardExists = db.prepare<[string], { found: 1 }>(
+    "SELECT 1 AS found FROM boards WHERE id = ?"
   );
 
   app.post("/api/boards", (_req, res) => {
@@ -123,7 +136,17 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
     });
   }
 
-  const hocuspocus = new Hocuspocus({ quiet });
+  const hocuspocus = new Hocuspocus({
+    quiet,
+    debounce,
+    maxDebounce,
+    extensions: [createBoardDatabaseExtension(db)],
+    async onConnect({ documentName }) {
+      if (!boardExists.get(documentName)) {
+        throw { reason: BOARD_NOT_FOUND_REASON };
+      }
+    },
+  });
   const httpServer = createHttpServer(app);
   const wss = new WebSocketServer({ noServer: true });
 
@@ -148,6 +171,8 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
       });
     });
   });
+
+  let destroyPromise: Promise<void> | null = null;
 
   return {
     app,
@@ -176,18 +201,50 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
         });
       });
     },
-    async destroy() {
-      hocuspocus.closeConnections();
-      await hocuspocus.hooks("onDestroy", { instance: hocuspocus });
-      await new Promise<void>(resolve => {
-        wss.close(() => resolve());
-      });
-      if (httpServer.listening) {
-        await new Promise<void>((resolve, reject) => {
-          httpServer.close(err => (err ? reject(err) : resolve()));
+    destroy() {
+      destroyPromise ??= (async () => {
+        // 1. Stop accepting new HTTP/WebSocket connections immediately
+        const httpClosePromise = httpServer.listening
+          ? new Promise<void>((resolve, reject) => {
+              httpServer.close(err => (err ? reject(err) : resolve()));
+            })
+          : Promise.resolve();
+
+        // 2. Disconnect Participants, flush all pending debounced Board writes,
+        //    and wait until every Board has finished storing and unloaded
+        await new Promise<void>(resolve => {
+          if (hocuspocus.getDocumentsCount() === 0) {
+            resolve();
+            return;
+          }
+
+          hocuspocus.configuration.extensions.push({
+            async afterUnloadDocument({ instance }) {
+              if (instance.getDocumentsCount() === 0) {
+                resolve();
+              }
+            },
+          });
+
+          hocuspocus.closeConnections();
+          hocuspocus.flushPendingStores();
         });
-      }
-      db.close();
+
+        // 3. Run Hocuspocus onDestroy hooks, close WS + HTTP servers, then close SQLite last
+        await hocuspocus.hooks("onDestroy", { instance: hocuspocus });
+        for (const client of wss.clients) {
+          client.terminate();
+        }
+        await new Promise<void>(resolve => {
+          wss.close(() => resolve());
+        });
+        await httpClosePromise;
+        if (db.open) {
+          db.close();
+        }
+      })();
+
+      return destroyPromise;
     },
   };
 }

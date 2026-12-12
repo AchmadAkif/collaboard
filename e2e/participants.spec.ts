@@ -2,8 +2,12 @@ import { expect, test } from "@playwright/test";
 
 test("assigns per-tab guest identity via sessionStorage, syncs inline rename live and across reloads, and removes disconnected Participants promptly", async ({
   browser,
+  request,
 }) => {
-  const boardUrl = `/b/e2e-participants-${Date.now()}`;
+  const createRes = await request.post("/api/boards");
+  expect(createRes.status()).toBe(201);
+  const { id: boardId } = (await createRes.json()) as { id: string };
+  const boardUrl = `/b/${boardId}`;
   const context = await browser.newContext();
 
   try {

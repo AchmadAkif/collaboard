@@ -1,9 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-function uniqueBoardId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 async function openBoard(page: Page, boardId: string) {
   await page.goto(`/b/${boardId}`);
 
@@ -50,8 +46,11 @@ async function selectTool(page: Page, name: RegExp) {
 test.describe("Live Participant cursors & remote selection highlights", () => {
   test("renders remote cursor and selection highlight on peer tab and clears them on disconnect", async ({
     browser,
+    request,
   }) => {
-    const boardId = uniqueBoardId("cursors-selection");
+    const createRes = await request.post("/api/boards");
+    expect(createRes.status()).toBe(201);
+    const { id: boardId } = (await createRes.json()) as { id: string };
     const contextA = await browser.newContext();
     const contextB = await browser.newContext();
     const pageA = await contextA.newPage();

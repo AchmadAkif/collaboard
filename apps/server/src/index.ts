@@ -10,19 +10,33 @@ const defaultStaticDir =
     : undefined;
 
 const staticDir = process.env.STATIC_DIR ?? defaultStaticDir;
-const server = createServer({ port, address, staticDir });
+const dbPath = process.env.DATABASE_PATH;
+const server = createServer({ port, address, staticDir, dbPath });
 
 await server.listen();
 console.log(`Collaboard server listening on http://localhost:${port}`);
 
-const shutdown = async () => {
-  await server.destroy();
-  process.exit(0);
+let shuttingDown = false;
+
+const shutdown = async (signal: NodeJS.Signals) => {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
+
+  try {
+    console.log(`Received ${signal}, flushing Boards and shutting down...`);
+    await server.destroy();
+    process.exit(0);
+  } catch (error) {
+    console.error("Failed to shut down cleanly:", error);
+    process.exit(1);
+  }
 };
 
 process.on("SIGINT", () => {
-  void shutdown();
+  void shutdown("SIGINT");
 });
 process.on("SIGTERM", () => {
-  void shutdown();
+  void shutdown("SIGTERM");
 });
