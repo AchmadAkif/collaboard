@@ -70,7 +70,7 @@ test("copies the current board URL to clipboard and shows temporary feedback", a
 
   await page.goto(`/b/${boardId}`);
 
-  const copyButton = page.getByRole("button", { name: /Copy Link/i });
+  const copyButton = page.getByRole("button", { name: /Share/i });
   await expect(copyButton).toBeVisible({ timeout: 15_000 });
 
   await copyButton.click();
