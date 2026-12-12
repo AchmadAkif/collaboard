@@ -1,7 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-function uniqueBoardId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+async function createBoard(request: APIRequestContext): Promise<string> {
+  const res = await request.post("/api/boards");
+  expect(res.status()).toBe(201);
+  const { id } = (await res.json()) as { id: string };
+  return id;
 }
 
 async function openBoard(page: Page, boardId: string) {
@@ -57,8 +60,9 @@ async function hasAnySelectedElements(
 test.describe("Live Board sync over WebSockets", () => {
   test("syncs Shapes, Strokes, Connectors, and deletions live between two tabs", async ({
     browser,
+    request,
   }) => {
-    const boardId = uniqueBoardId("sync-live");
+    const boardId = await createBoard(request);
     const contextA = await browser.newContext();
     const contextB = await browser.newContext();
     const pageA = await contextA.newPage();
@@ -124,9 +128,12 @@ test.describe("Live Board sync over WebSockets", () => {
     }
   });
 
-  test("isolates edits between different Board IDs", async ({ browser }) => {
-    const boardA = uniqueBoardId("isolated-a");
-    const boardB = uniqueBoardId("isolated-b");
+  test("isolates edits between different Board IDs", async ({
+    browser,
+    request,
+  }) => {
+    const boardA = await createBoard(request);
+    const boardB = await createBoard(request);
     const contextA = await browser.newContext();
     const contextB = await browser.newContext();
     const pageA = await contextA.newPage();
@@ -162,8 +169,11 @@ test.describe("Live Board sync over WebSockets", () => {
     }
   });
 
-  test("keeps local zoom independent per Participant", async ({ browser }) => {
-    const boardId = uniqueBoardId("viewport-independent");
+  test("keeps local zoom independent per Participant", async ({
+    browser,
+    request,
+  }) => {
+    const boardId = await createBoard(request);
     const contextA = await browser.newContext();
     const contextB = await browser.newContext();
     const pageA = await contextA.newPage();

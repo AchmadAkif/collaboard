@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { HocuspocusProvider } from "@hocuspocus/provider";
+import { BOARD_NOT_FOUND_REASON } from "@collaboard/shared";
 import { createServer } from "../server.js";
 
 interface TestElement {
@@ -61,6 +62,15 @@ describe("Collaboard WebSocket sync (/ws)", () => {
     return server;
   }
 
+  async function createBoard(port: number): Promise<string> {
+    const res = await fetch(`http://127.0.0.1:${port}/api/boards`, {
+      method: "POST",
+    });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { id: string };
+    return body.id;
+  }
+
   function connectClient(port: number, boardId: string) {
     const doc = new Y.Doc();
     docs.push(doc);
@@ -93,8 +103,9 @@ describe("Collaboard WebSocket sync (/ws)", () => {
 
   it("syncs Strokes, Shapes, and bound Connectors live between Participants on the same Board", async () => {
     const server = await startTestServer();
-    const clientA = await connectClient(server.address.port, "board-sync-1");
-    const clientB = await connectClient(server.address.port, "board-sync-1");
+    const boardId = await createBoard(server.address.port);
+    const clientA = await connectClient(server.address.port, boardId);
+    const clientB = await connectClient(server.address.port, boardId);
 
     const stroke: TestElement = {
       id: "stroke-1",
@@ -135,8 +146,9 @@ describe("Collaboard WebSocket sync (/ws)", () => {
 
   it("syncs element deletions live across Participants on the same Board", async () => {
     const server = await startTestServer();
-    const clientA = await connectClient(server.address.port, "board-delete-1");
-    const clientB = await connectClient(server.address.port, "board-delete-1");
+    const boardId = await createBoard(server.address.port);
+    const clientA = await connectClient(server.address.port, boardId);
+    const clientB = await connectClient(server.address.port, boardId);
 
     const shape: TestElement = {
       id: "shape-del",
@@ -165,8 +177,10 @@ describe("Collaboard WebSocket sync (/ws)", () => {
 
   it("isolates edits between different Board IDs", async () => {
     const server = await startTestServer();
-    const boardA = await connectClient(server.address.port, "board-alpha");
-    const boardB = await connectClient(server.address.port, "board-beta");
+    const boardAlphaId = await createBoard(server.address.port);
+    const boardBetaId = await createBoard(server.address.port);
+    const boardA = await connectClient(server.address.port, boardAlphaId);
+    const boardB = await connectClient(server.address.port, boardBetaId);
 
     const shapeA: TestElement = {
       id: "only-on-alpha",
@@ -197,7 +211,8 @@ describe("Collaboard WebSocket sync (/ws)", () => {
 
   it("delivers existing Board elements to a late-joining Participant", async () => {
     const server = await startTestServer();
-    const clientA = await connectClient(server.address.port, "board-late-join");
+    const boardId = await createBoard(server.address.port);
+    const clientA = await connectClient(server.address.port, boardId);
 
     const shape: TestElement = {
       id: "existing-shape",
@@ -211,8 +226,45 @@ describe("Collaboard WebSocket sync (/ws)", () => {
     // Wait briefly so the server processes the update before client B connects
     await new Promise(resolve => setTimeout(resolve, 100));
 
-    const clientB = await connectClient(server.address.port, "board-late-join");
+    const clientB = await connectClient(server.address.port, boardId);
 
     expect(clientB.elements.get(shape.id)).toEqual(shape);
+  });
+
+  it("rejects unknown Board IDs without creating orphan SQLite rows", async () => {
+    const server = await startTestServer();
+    const doc = new Y.Doc();
+    docs.push(doc);
+
+    let synced = false;
+    const rejectionReason = await new Promise<string>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error("Timed out waiting for authentication failure"));
+      }, 5_000);
+
+      const provider = new HocuspocusProvider({
+        url: `ws://127.0.0.1:${server.address.port}/ws`,
+        name: "unknown-board-id",
+        document: doc,
+        onSynced: () => {
+          synced = true;
+        },
+        onAuthenticationFailed: ({ reason }) => {
+          clearTimeout(timeout);
+          provider.disconnect();
+          resolve(reason);
+        },
+      });
+      providers.push(provider);
+    });
+
+    expect(rejectionReason).toBe(BOARD_NOT_FOUND_REASON);
+    expect(synced).toBe(false);
+    expect(server.hocuspocus.getDocumentsCount()).toBe(0);
+
+    const rowCount = server.db
+      .prepare<[], { count: number }>("SELECT COUNT(*) AS count FROM boards")
+      .get();
+    expect(rowCount?.count).toBe(0);
   });
 });

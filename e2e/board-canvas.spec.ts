@@ -2,7 +2,11 @@ import { expect, test } from "@playwright/test";
 
 test("renders full-viewport Excalidraw canvas at /b/<id> without errors", async ({
   page,
+  request,
 }) => {
+  const createRes = await request.post("/api/boards");
+  expect(createRes.status()).toBe(201);
+  const { id: boardId } = (await createRes.json()) as { id: string };
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
 
@@ -19,7 +23,7 @@ test("renders full-viewport Excalidraw canvas at /b/<id> without errors", async 
     pageErrors.push(error.message);
   });
 
-  await page.goto("/b/test-board");
+  await page.goto(`/b/${boardId}`);
 
   const interactiveCanvas = page.locator("canvas.interactive");
   await expect(interactiveCanvas).toBeVisible({ timeout: 15_000 });
@@ -56,10 +60,15 @@ test("renders full-viewport Excalidraw canvas at /b/<id> without errors", async 
 test("copies the current board URL to clipboard and shows temporary feedback", async ({
   context,
   page,
+  request,
 }) => {
+  const createRes = await request.post("/api/boards");
+  expect(createRes.status()).toBe(201);
+  const { id: boardId } = (await createRes.json()) as { id: string };
+
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 
-  await page.goto("/b/test-board");
+  await page.goto(`/b/${boardId}`);
 
   const copyButton = page.getByRole("button", { name: /Copy Link/i });
   await expect(copyButton).toBeVisible({ timeout: 15_000 });
