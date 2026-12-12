@@ -2,6 +2,8 @@
 
 A real-time collaborative whiteboard where **Participants** draw **Strokes**, arrange **Shapes**, and bind **Connectors** together via shareable **Board** links—no accounts or login required.
 
+<img width="1908" height="870" alt="localhost_5173_b_lziSkerzqW_IsdqBpU59P" src="https://github.com/user-attachments/assets/6f927f8e-200a-4d34-9072-9b3028066e11" />
+
 ## Monorepo Layout
 
 ```text
