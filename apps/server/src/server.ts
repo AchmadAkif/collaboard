@@ -3,7 +3,10 @@ import express from "express";
 import { nanoid } from "nanoid";
 import { Hocuspocus } from "@hocuspocus/server";
 import { WebSocketServer } from "ws";
-import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
+import {
+  DEFAULT_BOARD_TITLE,
+  BOARD_NOT_FOUND_REASON,
+} from "@collaboard/shared";
 import { createDb } from "./db.js";
 import { resolve } from "node:path";
 import { createBoardDatabaseExtension } from "./persistence.js";
@@ -91,6 +94,10 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
     "INSERT INTO boards (id, title, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
   );
 
+  const boardExists = db.prepare<[string], { found: 1 }>(
+    "SELECT 1 AS found FROM boards WHERE id = ?"
+  );
+
   app.post("/api/boards", (_req, res) => {
     const id = nanoid();
     const title = DEFAULT_BOARD_TITLE;
@@ -134,6 +141,11 @@ export function createServer(options: ServerOptions = {}): CollaboardServer {
     debounce,
     maxDebounce,
     extensions: [createBoardDatabaseExtension(db)],
+    async onConnect({ documentName }) {
+      if (!boardExists.get(documentName)) {
+        throw { reason: BOARD_NOT_FOUND_REASON };
+      }
+    },
   });
   const httpServer = createHttpServer(app);
   const wss = new WebSocketServer({ noServer: true });

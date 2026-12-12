@@ -5,6 +5,7 @@ import "@excalidraw/excalidraw/index.css";
 import { House } from "lucide-react";
 import CanvasCustomHeader from "./CanvasCustomHeader";
 import { useBoardSync } from "@/sync/useBoardSync";
+import { NotFoundPage } from "@/pages/NotFoundPage";
 
 interface BoardCanvasProps {
   boardId: string;
@@ -18,6 +19,7 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
 
   const {
     connectionState,
+    isNotFound,
     boardTitle,
     participantIdentity,
     participants,
@@ -33,8 +35,14 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
   } = useBoardSync({ boardId });
 
   useEffect(() => {
-    document.title = `${boardTitle} — Collaboard`;
-  }, [boardTitle]);
+    document.title = isNotFound
+      ? "Page not found — Collaboard"
+      : `${boardTitle} — Collaboard`;
+  }, [boardTitle, isNotFound]);
+
+  if (isNotFound) {
+    return <NotFoundPage />;
+  }
 
   return (
     <div

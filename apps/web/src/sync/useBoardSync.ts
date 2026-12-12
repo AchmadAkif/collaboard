@@ -17,7 +17,10 @@ import {
   type ParticipantPointer,
   type SelectedElementIds,
 } from "@/sync/participantAwareness";
-import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
+import {
+  DEFAULT_BOARD_TITLE,
+  BOARD_NOT_FOUND_REASON,
+} from "@collaboard/shared";
 
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { WebSocketStatus } from "@hocuspocus/provider";
@@ -45,6 +48,7 @@ export function useBoardSync({ boardId }: { boardId: string }) {
 
   const [connectionState, setConnectionState] =
     useState<ConnectionState>("connecting");
+  const [isNotFound, setIsNotFound] = useState(false);
   const [, setIsSynced] = useState(false);
 
   const yMetaRef = useRef<Y.Map<string> | null>(null);
@@ -63,6 +67,7 @@ export function useBoardSync({ boardId }: { boardId: string }) {
 
   useEffect(() => {
     setConnectionState("connecting");
+    setIsNotFound(false);
 
     let hasConnectedOnce = false;
 
@@ -101,6 +106,12 @@ export function useBoardSync({ boardId }: { boardId: string }) {
         syncTitleFromMeta();
         const elements = adapter.getElements();
         excalidrawApiRef.current?.updateScene({ elements });
+      },
+      onAuthenticationFailed: ({ reason }) => {
+        if (reason === BOARD_NOT_FOUND_REASON) {
+          setIsNotFound(true);
+          provider.disconnect();
+        }
       },
     });
 
@@ -221,6 +232,7 @@ export function useBoardSync({ boardId }: { boardId: string }) {
 
   return {
     connectionState,
+    isNotFound,
     boardTitle,
     participantIdentity,
     participants,
