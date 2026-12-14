@@ -7,7 +7,10 @@ import {
 } from "y-protocols/awareness";
 import { createParticipantAwareness } from "../participantAwareness.js";
 
-function linkAwareness(awarenessA: Awareness, awarenessB: Awareness): () => void {
+function linkAwareness(
+  awarenessA: Awareness,
+  awarenessB: Awareness
+): () => void {
   const REMOTE = "remote-awareness";
 
   const createForwarder =

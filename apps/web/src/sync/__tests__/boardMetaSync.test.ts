@@ -3,7 +3,7 @@ import * as Y from "yjs";
 import { WebSocketStatus } from "@hocuspocus/provider";
 import { DEFAULT_BOARD_TITLE } from "@collaboard/shared";
 import { createExcalidrawYjsAdapter } from "../excalidrawYjsAdapter.js";
-import { deriveConnectionState } from "../useBoardSync.js";
+import { deriveConnectionState } from "../deriveConnectionState.js";
 
 function linkDocs(docA: Y.Doc, docB: Y.Doc): () => void {
   const REMOTE = Symbol("remote-sync");

@@ -7,7 +7,9 @@ import {
   type KeyValueStorage,
 } from "../participantIdentity.js";
 
-function createMemoryStorage(initial: Record<string, string> = {}): KeyValueStorage {
+function createMemoryStorage(
+  initial: Record<string, string> = {}
+): KeyValueStorage {
   const store = new Map(Object.entries(initial));
   return {
     getItem: key => store.get(key) ?? null,

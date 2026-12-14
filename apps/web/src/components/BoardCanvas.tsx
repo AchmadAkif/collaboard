@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router";
 import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { House } from "lucide-react";
 import CanvasCustomHeader from "./CanvasCustomHeader";
 import { useBoardSync } from "@/sync/useBoardSync";
+import { useBoardAwareness } from "@/sync/useBoardAwareness";
 import { NotFoundPage } from "@/pages/NotFoundPage";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 interface BoardCanvasProps {
   boardId: string;
@@ -14,25 +16,30 @@ interface BoardCanvasProps {
 export function BoardCanvas({ boardId }: BoardCanvasProps) {
   const [isReady, setIsReady] = useState(false);
 
+  const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null);
+
   const navigate = useNavigate();
   const handleBackToHome = () => navigate("/");
 
   const {
+    provider,
     connectionState,
     isNotFound,
     boardTitle,
-    participantIdentity,
-    participants,
     handleTitleChange,
     handleCommitTitle,
-    handleParticipantNameChange,
-    bindExcalidrawApi,
     pushLocalElements,
     getLocalElements,
+  } = useBoardSync({ boardId, excalidrawApiRef });
+
+  const {
+    getRemoteCollaborators,
+    handleParticipantNameChange,
+    participantIdentity,
+    participants,
     updateLocalPointer,
     updateLocalSelection,
-    getRemoteCollaborators,
-  } = useBoardSync({ boardId });
+  } = useBoardAwareness({ provider, excalidrawApiRef });
 
   useEffect(() => {
     document.title = isNotFound
@@ -61,7 +68,7 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
 
       <Excalidraw
         excalidrawAPI={api => {
-          bindExcalidrawApi(api);
+          excalidrawApiRef.current = api;
           if (api) {
             setIsReady(true);
             const elements = getLocalElements() ?? [];

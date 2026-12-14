@@ -4,7 +4,7 @@ import { Link, Wifi, WifiSync } from "lucide-react";
 import { toast } from "sonner";
 import { ParticipantsIndicator } from "./ParticipantsIndicator";
 
-import type { ConnectionState } from "@/sync/useBoardSync";
+import type { ConnectionState } from "@/sync/deriveConnectionState";
 import type { ActiveParticipant } from "@/sync/participantAwareness";
 import type { ParticipantIdentity } from "@/sync/participantIdentity";
 
