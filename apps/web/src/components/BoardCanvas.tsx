@@ -115,6 +115,7 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
           <MainMenu.DefaultItems.Export />
           <MainMenu.DefaultItems.SaveAsImage />
           <MainMenu.DefaultItems.LoadScene />
+          <MainMenu.DefaultItems.ToggleTheme />
           <MainMenu.DefaultItems.ChangeCanvasBackground />
           <MainMenu.DefaultItems.ClearCanvas />
         </MainMenu>

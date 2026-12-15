@@ -60,6 +60,18 @@
   }
 }
 
+@custom-variant dark (&:where(.theme--dark, .theme--dark *));
+
+.excalidraw.theme--dark {
+  --background: oklch(0.18 0.015 280.84);
+  --foreground: oklch(0.96 0.005 280.84);
+  --muted: oklch(0.25 0.015 280.84);
+  --muted-foreground: oklch(0.7 0.015 280.84);
+  --border: oklch(0.3 0.015 280.84);
+  --input: oklch(0.3 0.015 280.84);
+  /* ...other tokens */
+}
+
 /* Hide built-in Excalidraw participant badge. Use our custom <ParticipantIndicator/> instead */
 .excalidraw .UserList,
 .excalidraw .UserList-wrapper {
