@@ -112,6 +112,11 @@ export function BoardCanvas({ boardId }: BoardCanvasProps) {
             <House />
             Back to Home Page
           </MainMenu.Item>
+          <MainMenu.DefaultItems.Export />
+          <MainMenu.DefaultItems.SaveAsImage />
+          <MainMenu.DefaultItems.LoadScene />
+          <MainMenu.DefaultItems.ChangeCanvasBackground />
+          <MainMenu.DefaultItems.ClearCanvas />
         </MainMenu>
       </Excalidraw>
     </div>
